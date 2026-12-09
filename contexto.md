@@ -53,8 +53,9 @@
 | Guerrero colocado sobre la mesa al empezar (`PlaceOnTable.cs`) | ✅ Probado en gafas |
 | Guerrero caminando y girando (`WarriorController.cs`, con teclado de prueba) | ✅ Probado en gafas |
 | Gesto pulgar arriba → traer el dado a la mano (`ThumbsUpPose` + `DiceReturn.cs`) | ✅ Probado en gafas |
-| Gesto apuntar → avanzar | ❌ Siguiente paso |
-| Gestos girar izquierda/derecha y karate chop (atacar) | ❌ |
+| Gesto apuntar → avanzar mientras se mantiene (`ApuntarPose` + forma `Apuntar`) | ✅ Probado en gafas |
+| Gestos girar izquierda/derecha | ❌ Siguiente paso |
+| Gesto karate chop (atacar) | ❌ |
 | Goblins según el dado | ❌ (falta un modelo de goblin; el demo de Toon RTS solo trae el caballero) |
 | Combate y daño | ❌ |
 | Menú (color, tamaño, gravedad) | ❌ |
@@ -205,6 +206,24 @@
   - **No toca el kinematic**, para no romper la espera de la malla ni el Grabbable (que, al soltar, devuelve el kinematic al estado previo).
 - Si se cae de la mano antes de cogerlo, alternativa: dejarlo flotando junto a la mano hasta agarrarlo.
 
+### Apuntar → avanzar: `ApuntarPose` + forma `Assets/Gestos/Apuntar.asset`
+- **Forma nueva** creada en `Assets/Gestos/` con clic derecho → *Create → Meta → Interaction SDK → Pose Detection → Shape*.
+
+  | Dedo | Regla |
+  |---|---|
+  | Pulgar | **sin regla** (al apuntar suele quedar relajado; con "Closed" el gesto fallaba a ratos) |
+  | Índice | Curl **Is Open** |
+  | Medio, anular, meñique | Curl **Is Closed** |
+
+  - En el Inspector de una forma, cada dedo tiene un desplegable (Curl, Flexion…) para elegir qué rasgos se comprueban. **Para quitar una regla se desmarca ahí** (o *Nothing*); no hay botón −.
+- **`ApuntarPose`** = duplicado (Ctrl + D) de `ThumbsUpPose`, así que ya viene conectado a la mano derecha.
+  - Shape Recognizer → **Shapes** = solo `Apuntar`.
+  - Active State Group → **Active States** = solo el Shape Recognizer. Se quitó el Transform Recognizer (Wrist Up): da igual la orientación de la mano. El componente sigue ahí, pero no influye.
+  - *When Selected* → caballero → **`WarriorController.EmpezarAvanzar()`**
+  - *When Unselected* → caballero → **`WarriorController.PararAvanzar()`**
+  - Así el guerrero camina **mientras** se mantiene el gesto.
+- **Al duplicar una pose, revisar los eventos:** se copian de la original (por ejemplo, seguía apuntando a `DiceReturn`).
+
 ## Plan (orden propuesto)
 1. ~~Colocar el guerrero y probarlo en las gafas~~ ✅ → hacer un **commit**, que debe incluir `Toon_RTS_demo/`.
 2. ~~**Leer el número del dado**~~ ✅ (`DiceReader.cs`). Pendiente más adelante: mostrar el número en un texto flotante.
@@ -219,12 +238,11 @@
    | Gesto | Llama a | Estado |
    |---|---|---|
    | Pulgar arriba | `DiceReturn.TraerALaMano()` | ✅ |
-   | Dedo apuntando adelante (mantener) | *When Selected* → `WarriorController.EmpezarAvanzar()`; *When Unselected* → `PararAvanzar()` | **SIGUIENTE** |
-   | Palma abierta girada a la izquierda | `GirarIzquierda()` | ❌ |
+   | Dedo apuntando adelante (mantener) | *When Selected* → `WarriorController.EmpezarAvanzar()`; *When Unselected* → `PararAvanzar()` | ✅ |
+   | Palma abierta girada a la izquierda | `GirarIzquierda()` | **SIGUIENTE** |
    | Palma abierta girada a la derecha | `GirarDerecha()` | ❌ |
    | Karate chop | `Atacar()` (por hacer) | ❌ |
 
-   - **Apuntar:** el SDK no trae esa pose. Hay que crear una forma de mano nueva (índice extendido, resto de dedos cerrados), por ejemplo duplicando una pose de ejemplo y cambiando su Shape.
    - **Palma abierta:** probablemente `StopPose` o `PaperPose` como base, con distinta orientación (Transform Recognizer) para izquierda y derecha.
    - **Karate chop:** forma de palma + orientación de canto + movimiento rápido hacia abajo (Velocity Recognizer o script).
 5. **Goblins:** conseguir el modelo e invocar N según el dado.
