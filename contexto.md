@@ -19,7 +19,8 @@
   - `OVRComprehensiveInteractionRig`: manos y mandos.
   - Dado `Dice_d6_Plastic Glossy Pure blue` (asset `Assets/Dice_6`).
   - `Directional Light`: rotación (50, -30, 0), sin sombras.
-  - Guerrero `ToonRTS_demo_Knight` (asset `Assets/Toon_RTS_demo`).
+  - Guerrero `ToonRTS_demo_Knight` (asset `Assets/Toon_RTS_demo`), en miniatura.
+  - `SceneNavigation`: NavMesh de MRUK sobre las mesas.
 
 ## Objetivo: BatallAR (enunciado resumido)
 - **Dado virtual** que se lanza y choca con lo real: paredes, mesas, objetos.
@@ -30,6 +31,7 @@
   - **Daño fijo** del guerrero (de momento).
   - Los **goblins van hacia el guerrero y le atacan**. El guerrero tiene **vida** y **puede perder**.
   - **Victoria** = matar a todos los goblins → se vuelve a tirar el dado para **otra ronda**.
+- **Escala, decidido 9-dic: "modo mesa".** El guerrero es **pequeño (~15–18 cm)** y la batalla ocurre **sobre una mesa real**, como un juego de mesa. El dado se tira sobre la misma mesa.
 - El guerrero y los enemigos **no atraviesan objetos** y les afecta la gravedad.
 - La malla del entorno se muestra pegada a las superficies.
 - **Gestos:**
@@ -47,7 +49,9 @@
 | Dado que se agarra con la mano, se lanza y choca | ✅ Probado en gafas |
 | Guerrero en la escena con animación de reposo | ✅ Probado en gafas |
 | Leer el número del dado (`DiceReader.cs`) | ✅ Probado en gafas, los números coinciden |
-| NavMesh sobre la malla y movimiento del guerrero | ❌ Siguiente paso |
+| NavMesh sobre las mesas (`SceneNavigation`) | ✅ Se ven los tableros en azul |
+| Guerrero colocado sobre la mesa al empezar (`PlaceOnTable.cs`) | ✅ Probado en gafas |
+| Guerrero caminando (NavMeshAgent + animación walk/idle) | ❌ Siguiente paso |
 | Gestos | ❌ |
 | Goblins según el dado | ❌ (falta un modelo de goblin; el demo de Toon RTS solo trae el caballero) |
 | Combate y daño | ❌ |
@@ -100,19 +104,59 @@
   | `attack_B` | no |
 
 - `Knight_Animator.controller`: estado por defecto `WK_heavy_infantry_05_combat_idle`.
-- En la escena: posición **(0, 0, 1.5)**, rotación **(0, 180, 0)**, escala 1, Animator con `Knight_Animator`.
+- En la escena:
+  - **Scale 0.1** (miniatura). La posición inicial en el editor da igual: al empezar se coloca solo sobre una mesa.
+  - Animator con `Knight_Animator`.
+  - **Nav Mesh Agent** **desactivado** en el editor (lo activa `PlaceOnTable`). Valores: Speed 0.15, Angular Speed 360, Acceleration 1, Stopping Distance 0.02, Radius 0.03, Height 0.2.
+    - Si se deja activado, da "Failed to create agent… not close enough to the NavMesh", porque al empezar todavía no hay NavMesh.
+  - Componente **Place On Table** (radio de búsqueda 0.5).
 - La escena de demostración `sample_scene/ToonRTS__SampleScene.unity` **no debe ir en Build Settings**.
 - La luz es necesaria aunque sea realidad aumentada: el passthrough no ilumina los objetos virtuales con URP/Lit.
+
+### NavMesh sobre las mesas: objeto `SceneNavigation` (componente Scene Navigation de MRUK)
+- Primero se probó con FLOOR y un agente de tamaño humano (radio 0.3, altura 1.8). Resultado: el aula tiene **8 mesas (TABLE)** y **2 pantallas (SCREEN)** escaneadas, y el NavMesh solo cubría trozos de pasillo. Por eso se cambió a "modo mesa".
+- Configuración actual:
+
+  | Campo | Valor |
+  |---|---|
+  | Build On Scene Loaded | Current Room Only |
+  | Use Scene Data | ✅ |
+  | Custom Agent | ✅ |
+  | **Navigable Surfaces** | **TABLE** (MRUK usa el tablero de arriba) |
+  | **Scene Obstacles** | **OTHER, SCREEN, LAMP, PLANT** (valor 7296) |
+  | Agent Radius / Height / Climb / Max Slope | **0.03 / 0.2 / 0.01** / 5.5 |
+  | Layers | Default |
+  | **Agents** | el Nav Mesh Agent del caballero (MRUK le asigna el tipo de agente) |
+  | **On Nav Mesh Initialized** | `ToonRTS_demo_Knight` → `PlaceOnTable.Colocar()` (Runtime Only) |
+
+- **Nunca** poner en Scene Obstacles la misma etiqueta que en Navigable Surfaces, porque se agujerearía a sí misma. Tampoco GLOBAL_MESH.
+- Cada mesa es una isla: los personajes **no pasan de una mesa a otra** salvo que estén juntas y a la misma altura.
+- El NavMesh **solo se ve en el Editor** durante el Play:
+  - en la Scene view, overlay **AI Navigation → Show NavMesh** (tecla **`** sobre la Scene view para el menú de overlays);
+  - ocultar el wireframe con el 👁 de `EffectMesh` en la Hierarchy;
+  - vista desde arriba con el cono verde del gizmo.
+- Si hace falta más detalle en un NavMesh tan pequeño: Override Voxel Size (no ha hecho falta).
+
+### Colocar el guerrero sobre una mesa: `Assets/Scripts/PlaceOnTable.cs` (componente en el caballero)
+- Función pública **`Colocar()`**, llamada por el evento *On Nav Mesh Initialized* de `SceneNavigation`. Se usa ese evento porque así la habitación y el NavMesh ya existen.
+- Qué hace:
+  1. Busca entre los anchors de la habitación las mesas (TABLE).
+  2. Elige la **más cercana delante del jugador** (las de detrás puntúan ×3 la distancia).
+  3. Con `NavMesh.SamplePosition` busca el punto del NavMesh más cercano al centro del tablero (radio 0.5).
+  4. Mueve el caballero ahí, **activa el NavMeshAgent**, hace `Warp` y lo gira hacia el jugador.
+- Guarda la mesa en **`MesaActual`**, para que los goblins aparezcan después en la misma mesa.
+- Escribe en la Console `Guerrero colocado en la mesa TABLE`, o un aviso si no hay mesas o NavMesh.
 
 ## Plan (orden propuesto)
 1. ~~Colocar el guerrero y probarlo en las gafas~~ ✅ → hacer un **commit**, que debe incluir `Toon_RTS_demo/`.
 2. ~~**Leer el número del dado**~~ ✅ (`DiceReader.cs`). Pendiente más adelante: mostrar el número en un texto flotante.
-3. **NavMesh en tiempo real sobre la malla escaneada** (SIGUIENTE).
-   - No hay que instalar nada: MRUK trae el componente **`SceneNavigation`** (puede usar `GLOBAL_MESH`) y el paquete AI Navigation 1.1.4 ya está.
-   - Ajustar el agente (radio, altura, cuánto puede subir) al tamaño del caballero.
-   - **Cuidado:** con la malla 3D, las mesas también parecen "suelo". Hay que limitar el NavMesh al suelo real.
-   - Poner un `NavMeshAgent` en el guerrero y hacer un script de prueba para que avance, con `combat_walk` al moverse e `idle` al parar.
-   - Los goblins usarán este mismo NavMesh.
+3. **NavMesh y movimiento**
+   - ~~NavMesh sobre las mesas (`SceneNavigation`)~~ ✅
+   - ~~Guerrero colocado sobre la mesa (`PlaceOnTable`)~~ ✅
+   - **SIGUIENTE:** hacer que el guerrero **camine**. Probarlo con algo sencillo, por ejemplo avanzar un poco, usando `combat_walk` al moverse e `idle` al parar.
+     - Revisar *Apply Root Motion* del Animator, para que no choque con el NavMeshAgent.
+   - Los goblins usarán este mismo NavMesh y aparecerán en `MesaActual`.
+   - Pendiente comprobar: si el tamaño del caballero gusta. Si se cambia mucho, ajustar también Agent Radius y Height.
 4. **Gestos** con Interaction SDK.
    - El pulgar arriba ya viene listo en el SDK.
    - Apuntar y palma abierta: Shape Recognizer.
