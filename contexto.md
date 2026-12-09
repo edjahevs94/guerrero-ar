@@ -51,8 +51,8 @@
 | Leer el número del dado (`DiceReader.cs`) | ✅ Probado en gafas, los números coinciden |
 | NavMesh sobre las mesas (`SceneNavigation`) | ✅ Se ven los tableros en azul |
 | Guerrero colocado sobre la mesa al empezar (`PlaceOnTable.cs`) | ✅ Probado en gafas |
-| Guerrero caminando (NavMeshAgent + animación walk/idle) | ❌ Siguiente paso |
-| Gestos | ❌ |
+| Guerrero caminando y girando (`WarriorController.cs`, con teclado de prueba) | ✅ Probado en gafas |
+| Gestos | ❌ Siguiente paso |
 | Goblins según el dado | ❌ (falta un modelo de goblin; el demo de Toon RTS solo trae el caballero) |
 | Combate y daño | ❌ |
 | Menú (color, tamaño, gravedad) | ❌ |
@@ -110,6 +110,10 @@
   - **Nav Mesh Agent** **desactivado** en el editor (lo activa `PlaceOnTable`). Valores: Speed 0.15, Angular Speed 360, Acceleration 1, Stopping Distance 0.02, Radius 0.03, Height 0.2.
     - Si se deja activado, da "Failed to create agent… not close enough to the NavMesh", porque al empezar todavía no hay NavMesh.
   - Componente **Place On Table** (radio de búsqueda 0.5).
+  - Componente **Warrior Controller** (ver más abajo).
+- `Knight_Animator` tiene dos estados, **sin transiciones ni parámetros**: el script cambia de uno a otro con `CrossFade`.
+  - `WK_heavy_infantry_05_combat_idle` (por defecto)
+  - `WK_heavy_infantry_06_combat_walk`
 - La escena de demostración `sample_scene/ToonRTS__SampleScene.unity` **no debe ir en Build Settings**.
 - La luz es necesaria aunque sea realidad aumentada: el passthrough no ilumina los objetos virtuales con URP/Lit.
 
@@ -147,21 +151,48 @@
 - Guarda la mesa en **`MesaActual`**, para que los goblins aparezcan después en la misma mesa.
 - Escribe en la Console `Guerrero colocado en la mesa TABLE`, o un aviso si no hay mesas o NavMesh.
 
+### Movimiento del guerrero: `Assets/Scripts/WarriorController.cs` (componente en el caballero)
+- Necesita un NavMeshAgent. Hasta que `PlaceOnTable` lo activa sobre la mesa, no hace nada.
+- Pone `applyRootMotion = false`: el movimiento lo hace el NavMeshAgent, no la animación.
+- **Funciones públicas** (las llamarán los gestos):
+
+  | Función | Qué hace |
+  |---|---|
+  | `EmpezarAvanzar()` / `PararAvanzar()` | Avanza sin parar: el destino se pone siempre `distanciaPaso` por delante. Al parar, `ResetPath`. |
+  | `Avanzar()` | Un solo paso (0.1 m) |
+  | `GirarIzquierda()` / `GirarDerecha()` | Gira 45° de forma suave, en 0.25 s |
+
+- **Borde de la mesa:** el destino pasa por `NavMesh.SamplePosition`, así que el guerrero se para en el borde y no se cae.
+- **Animación:** `walk` si la velocidad del agente es mayor de 1 cm/s; si no, `idle`. Los nombres de los estados son configurables en el Inspector.
+- **Prueba con teclado** (`tecladoPrueba` ✅): **W** mantener = avanzar, **A/D** = girar.
+  - Hay que **hacer clic en la pestaña Game** para que el teclado llegue al juego.
+  - En las gafas sin teclado no hace nada.
+- Si el guerrero parece que patina o va lento respecto a la animación, ajustar *Speed* del Nav Mesh Agent (ahora 0.15).
+
 ## Plan (orden propuesto)
 1. ~~Colocar el guerrero y probarlo en las gafas~~ ✅ → hacer un **commit**, que debe incluir `Toon_RTS_demo/`.
 2. ~~**Leer el número del dado**~~ ✅ (`DiceReader.cs`). Pendiente más adelante: mostrar el número en un texto flotante.
 3. **NavMesh y movimiento**
    - ~~NavMesh sobre las mesas (`SceneNavigation`)~~ ✅
    - ~~Guerrero colocado sobre la mesa (`PlaceOnTable`)~~ ✅
-   - **SIGUIENTE:** hacer que el guerrero **camine**. Probarlo con algo sencillo, por ejemplo avanzar un poco, usando `combat_walk` al moverse e `idle` al parar.
-     - Revisar *Apply Root Motion* del Animator, para que no choque con el NavMeshAgent.
+   - ~~Guerrero caminando y girando (`WarriorController`)~~ ✅
    - Los goblins usarán este mismo NavMesh y aparecerán en `MesaActual`.
    - Pendiente comprobar: si el tamaño del caballero gusta. Si se cambia mucho, ajustar también Agent Radius y Height.
-4. **Gestos** con Interaction SDK.
+4. **Gestos** con Interaction SDK (**SIGUIENTE**).
+   - Usar los detectores de poses del SDK. Cada pose lanza un evento al empezar y otro al terminar; se conectan en el Inspector, como *On Nav Mesh Initialized*.
+
+     | Gesto | Llama a |
+     |---|---|
+     | Dedo apuntando adelante (mantener) | `WarriorController.EmpezarAvanzar()` / `PararAvanzar()` |
+     | Palma abierta girada a la izquierda | `GirarIzquierda()` |
+     | Palma abierta girada a la derecha | `GirarDerecha()` |
+     | Karate chop | `Atacar()` (por hacer) |
+     | Pulgar arriba | traer el dado a la mano (por hacer) |
+
    - El pulgar arriba ya viene listo en el SDK.
    - Apuntar y palma abierta: Shape Recognizer.
    - Karate chop y giro de palma: Shape + Transform/Velocity Recognizer.
-   - Cada gesto llama a una función del guerrero.
+   - Empezar por el gesto más sencillo: el pulgar arriba o apuntar.
 5. **Goblins:** conseguir el modelo e invocar N según el dado.
 6. **Combate:**
    - Script de **vida** compartido por el guerrero y los goblins.
