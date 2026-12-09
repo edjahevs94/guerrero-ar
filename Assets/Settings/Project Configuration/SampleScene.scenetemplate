@@ -88,6 +88,8 @@ MonoBehaviour:
     instantiationMode: 0
   - dependency: {fileID: 6451723947128383930, guid: ea2ad0c10bee76841b22e34d00134ab3, type: 3}
     instantiationMode: 0
+  - dependency: {fileID: 9100000, guid: fea398228bdb66244a8876af2494cd8d, type: 2}
+    instantiationMode: 0
   - dependency: {fileID: 11400000, guid: a4f76ee9a4bceba4385d001e7ee27427, type: 2}
     instantiationMode: 1
   - dependency: {fileID: 944539861643910839, guid: 704aaafc8c443aa4885edd487063cea3, type: 3}
@@ -126,6 +128,8 @@ MonoBehaviour:
     instantiationMode: 0
   - dependency: {fileID: 5055033453344928428, guid: 33eb956ef103d39499719c0aa41102b4, type: 3}
     instantiationMode: 0
+  - dependency: {fileID: 2100000, guid: b3ae2273451ef0143a935a5ad49faf7a, type: 2}
+    instantiationMode: 0
   - dependency: {fileID: 1766085727792645261, guid: 989283c9dcb36a24aac11a601001dce0, type: 3}
     instantiationMode: 0
   - dependency: {fileID: 2100000, guid: 2a10483549764b84ea60530965daaf97, type: 2}
@@ -145,6 +149,10 @@ MonoBehaviour:
   - dependency: {fileID: 9100000, guid: 3f974d61f39a79c408d54b32f31f186c, type: 2}
     instantiationMode: 0
   - dependency: {fileID: 1933587497558213157, guid: caf1104dfe6d01c4e9dabd59f18e535a, type: 3}
+    instantiationMode: 0
+  - dependency: {fileID: 100042, guid: a9e82453b26b1e346962cadcba80556a, type: 3}
+    instantiationMode: 0
+  - dependency: {fileID: 2800000, guid: 870006c3db9219d4ba3eccf5b8cb27d6, type: 3}
     instantiationMode: 0
   - dependency: {fileID: 100014, guid: c3ba18e9fa5e9104098cbdbb3e23a5b4, type: 3}
     instantiationMode: 0
@@ -433,6 +441,8 @@ MonoBehaviour:
   - dependency: {fileID: 9100000, guid: 62a9d09916ac8bf4ba30ba4803d3503a, type: 2}
     instantiationMode: 0
   - dependency: {fileID: 5618556046422172173, guid: b2217186fc11b47638c925d674e7f526, type: 3}
+    instantiationMode: 0
+  - dependency: {fileID: 100050, guid: ba24e610e0a338545b447ff44a3cf1cc, type: 3}
     instantiationMode: 0
   - dependency: {fileID: 2100000, guid: 54a5256866bd2014b8f4d20d091a5b25, type: 2}
     instantiationMode: 0
