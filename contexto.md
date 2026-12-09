@@ -52,7 +52,9 @@
 | NavMesh sobre las mesas (`SceneNavigation`) | ✅ Se ven los tableros en azul |
 | Guerrero colocado sobre la mesa al empezar (`PlaceOnTable.cs`) | ✅ Probado en gafas |
 | Guerrero caminando y girando (`WarriorController.cs`, con teclado de prueba) | ✅ Probado en gafas |
-| Gestos | ❌ Siguiente paso |
+| Gesto pulgar arriba → traer el dado a la mano (`ThumbsUpPose` + `DiceReturn.cs`) | ✅ Probado en gafas |
+| Gesto apuntar → avanzar | ❌ Siguiente paso |
+| Gestos girar izquierda/derecha y karate chop (atacar) | ❌ |
 | Goblins según el dado | ❌ (falta un modelo de goblin; el demo de Toon RTS solo trae el caballero) |
 | Combate y daño | ❌ |
 | Menú (color, tamaño, gravedad) | ❌ |
@@ -169,6 +171,40 @@
   - En las gafas sin teclado no hace nada.
 - Si el guerrero parece que patina o va lento respecto a la animación, ajustar *Speed* del Nav Mesh Agent (ahora 0.15).
 
+### Gestos (Interaction SDK): cómo se monta uno
+- **Poses ya hechas** en Project → **Packages → Meta XR Interaction SDK *Essentials*** → Runtime → Sample → Prefabs → **HandPose**. Ojo: no es el paquete "Meta XR Interaction SDK" sin *Essentials*.
+  - Disponibles: `ThumbsUpPose`, `ThumbsDownPose`, `StopPose`, `PaperPose`, `RockPose`, `ScissorsPose`, `LPose`.
+  - No hay pose de **apuntar**: hay que crearla.
+  - También se encuentran con el buscador del Project, eligiendo *All* o *In Packages*.
+- Cada pose es **un solo objeto** con estos componentes:
+  - Hand Ref
+  - Selector Unity Event Wrapper (eventos **When Selected** / **When Unselected**)
+  - Active State Selector
+  - Active State Group (AND)
+  - Shape Recognizer Active State (forma de los dedos)
+  - Transform Recognizer Active State (orientación de la mano)
+- **Conexión a la mano derecha.** Todo debe ser de la **misma mano**; si se mezclan, el gesto casi nunca se detecta:
+
+  | Campo | Arrastrar |
+  |---|---|
+  | Hand Ref → **Hand** | `ComprehensiveInteractorsRight` (la mano está en ese objeto) |
+  | Shape Recognizer → **Finger Feature State Provider** | `Features` **debajo de `ComprehensiveInteractorsRight`** |
+  | Transform Recognizer → **Transform Feature State Provider** | ese mismo `Features` (Right) |
+
+  Ruta: `[BuildingBlock] Camera Rig` → … → `ComprehensiveInteractorsRight` → `Features`. Hay otro `Features` bajo `…Left`, que es el de la mano izquierda.
+- **Acción:** *When Selected* → **+** → arrastrar el objeto → elegir la función (Runtime Only).
+- Para probar un gesto nuevo, se puede conectar primero a `WarriorController.Avanzar()` (el guerrero da un paso, se ve enseguida) y luego cambiarlo a su función real.
+
+### Pulgar arriba → traer el dado: `ThumbsUpPose` + `Assets/Scripts/DiceReturn.cs` (componente en el dado)
+- `ThumbsUpPose` está en la raíz de la escena, conectado a la mano derecha como en la tabla anterior.
+  - *When Selected* → dado → **`DiceReturn.TraerALaMano()`**.
+- **`DiceReturn`:**
+  - campo **Mano** = `RightHandAnchor` (en `[BuildingBlock] Camera Rig` → `TrackingSpace`);
+  - **Altura Sobre Mano** = 0.12 m.
+- **Qué hace:** pone el dado 12 cm sobre la mano, le quita la velocidad (solo si no es kinematic) y lo deja caer en la mano.
+  - **No toca el kinematic**, para no romper la espera de la malla ni el Grabbable (que, al soltar, devuelve el kinematic al estado previo).
+- Si se cae de la mano antes de cogerlo, alternativa: dejarlo flotando junto a la mano hasta agarrarlo.
+
 ## Plan (orden propuesto)
 1. ~~Colocar el guerrero y probarlo en las gafas~~ ✅ → hacer un **commit**, que debe incluir `Toon_RTS_demo/`.
 2. ~~**Leer el número del dado**~~ ✅ (`DiceReader.cs`). Pendiente más adelante: mostrar el número en un texto flotante.
@@ -178,21 +214,19 @@
    - ~~Guerrero caminando y girando (`WarriorController`)~~ ✅
    - Los goblins usarán este mismo NavMesh y aparecerán en `MesaActual`.
    - Pendiente comprobar: si el tamaño del caballero gusta. Si se cambia mucho, ajustar también Agent Radius y Height.
-4. **Gestos** con Interaction SDK (**SIGUIENTE**).
-   - Usar los detectores de poses del SDK. Cada pose lanza un evento al empezar y otro al terminar; se conectan en el Inspector, como *On Nav Mesh Initialized*.
+4. **Gestos** con Interaction SDK (EN CURSO). Ver arriba "Gestos: cómo se monta uno".
 
-     | Gesto | Llama a |
-     |---|---|
-     | Dedo apuntando adelante (mantener) | `WarriorController.EmpezarAvanzar()` / `PararAvanzar()` |
-     | Palma abierta girada a la izquierda | `GirarIzquierda()` |
-     | Palma abierta girada a la derecha | `GirarDerecha()` |
-     | Karate chop | `Atacar()` (por hacer) |
-     | Pulgar arriba | traer el dado a la mano (por hacer) |
+   | Gesto | Llama a | Estado |
+   |---|---|---|
+   | Pulgar arriba | `DiceReturn.TraerALaMano()` | ✅ |
+   | Dedo apuntando adelante (mantener) | *When Selected* → `WarriorController.EmpezarAvanzar()`; *When Unselected* → `PararAvanzar()` | **SIGUIENTE** |
+   | Palma abierta girada a la izquierda | `GirarIzquierda()` | ❌ |
+   | Palma abierta girada a la derecha | `GirarDerecha()` | ❌ |
+   | Karate chop | `Atacar()` (por hacer) | ❌ |
 
-   - El pulgar arriba ya viene listo en el SDK.
-   - Apuntar y palma abierta: Shape Recognizer.
-   - Karate chop y giro de palma: Shape + Transform/Velocity Recognizer.
-   - Empezar por el gesto más sencillo: el pulgar arriba o apuntar.
+   - **Apuntar:** el SDK no trae esa pose. Hay que crear una forma de mano nueva (índice extendido, resto de dedos cerrados), por ejemplo duplicando una pose de ejemplo y cambiando su Shape.
+   - **Palma abierta:** probablemente `StopPose` o `PaperPose` como base, con distinta orientación (Transform Recognizer) para izquierda y derecha.
+   - **Karate chop:** forma de palma + orientación de canto + movimiento rápido hacia abajo (Velocity Recognizer o script).
 5. **Goblins:** conseguir el modelo e invocar N según el dado.
 6. **Combate:**
    - Script de **vida** compartido por el guerrero y los goblins.
