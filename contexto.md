@@ -26,7 +26,10 @@
 - **Menú:** color del dado, tamaño del dado y activar/anular la gravedad.
 - **Guerrero** (el enunciado dice "robot"; usamos el caballero de Toon RTS) controlado por gestos.
 - **Dado para invocar:** el número que sale indica cuántos goblins aparecen (un 6 → 6 goblins).
-- **Combate:** gesto de ataque → lanzar el dado → daño = número del dado.
+- **Combate (decidido 9-dic, cambia el enunciado): NO depende del dado.**
+  - **Daño fijo** del guerrero (de momento).
+  - Los **goblins van hacia el guerrero y le atacan**. El guerrero tiene **vida** y **puede perder**.
+  - **Victoria** = matar a todos los goblins → se vuelve a tirar el dado para **otra ronda**.
 - El guerrero y los enemigos **no atraviesan objetos** y les afecta la gravedad.
 - La malla del entorno se muestra pegada a las superficies.
 - **Gestos:**
@@ -42,7 +45,7 @@
 | Escaneo y malla visible | ✅ Funciona (también como APK) |
 | Colisiones con lo real (EffectMesh Colliders) | ✅ |
 | Dado que se agarra con la mano, se lanza y choca | ✅ Probado en gafas |
-| Guerrero en la escena con animación de reposo | ✅ Colocado; falta probar en gafas (tamaño) |
+| Guerrero en la escena con animación de reposo | ✅ Probado en gafas |
 | Leer el número del dado | ❌ Siguiente paso |
 | NavMesh sobre la malla y movimiento del guerrero | ❌ |
 | Gestos | ❌ |
@@ -83,8 +86,8 @@
 - La luz es necesaria aunque sea realidad aumentada: el passthrough no ilumina los objetos virtuales con URP/Lit.
 
 ## Plan (orden propuesto)
-1. ~~Colocar el guerrero~~ → **probarlo en las gafas** (comprobar tamaño y animación) y hacer un **commit**, que debe incluir `Toon_RTS_demo/`.
-2. **Leer el número del dado.** Script que espera a que el Rigidbody se quede quieto y busca la cara que mira hacia arriba (`Vector3.up`). Mostrar el número en pantalla.
+1. ~~Colocar el guerrero y probarlo en las gafas~~ ✅ → hacer un **commit**, que debe incluir `Toon_RTS_demo/`.
+2. **Leer el número del dado** (solo sirve para invocar goblins). Script que espera a que el Rigidbody se quede quieto y busca la cara que mira hacia arriba (`Vector3.up`). Mostrar el número en pantalla.
 3. **NavMesh en tiempo real sobre la malla escaneada** (MRUK Scene Navigation) y `NavMeshAgent` en el guerrero para avanzar sin atravesar muebles.
 4. **Gestos** con Interaction SDK.
    - El pulgar arriba ya viene listo en el SDK.
@@ -92,7 +95,12 @@
    - Karate chop y giro de palma: Shape + Transform/Velocity Recognizer.
    - Cada gesto llama a una función del guerrero.
 5. **Goblins:** conseguir el modelo e invocar N según el dado.
-6. **Combate:** GameManager con fases Invocación → Combate, vida de los goblins y daño = número del dado.
+6. **Combate:**
+   - Script de **vida** compartido por el guerrero y los goblins.
+   - **IA de goblin:** NavMeshAgent hacia el guerrero y ataque cada X segundos al estar cerca.
+   - **Ataque del guerrero:** daño fijo a los goblins de delante.
+   - **GameManager** con fases: esperar dado → combate → victoria (nueva ronda) / derrota.
+   - **Interfaz:** vida del guerrero y goblins restantes.
 7. **Menú:** panel de Interaction SDK con botones Poke y slider (color = material, tamaño = escala, gravedad = `useGravity` / `Physics.gravity`).
 
 ## Herramientas para diagnosticar

@@ -229,6 +229,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 4736684505242452204, guid: c7675d177a715e348afc15f0fd5012b2, type: 3}
       insertIndex: -1
       addedObject: {fileID: 270474919}
+    - targetCorrespondingSourceObject: {fileID: 4736684505242452204, guid: c7675d177a715e348afc15f0fd5012b2, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 270474924}
   m_SourcePrefab: {fileID: 100100000, guid: c7675d177a715e348afc15f0fd5012b2, type: 3}
 --- !u!1 &270474917 stripped
 GameObject:
@@ -290,6 +293,30 @@ Rigidbody:
   m_Interpolate: 0
   m_Constraints: 0
   m_CollisionDetection: 0
+--- !u!114 &270474924
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 270474917}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 94ebc4092e2c131489490a504dd0d834, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DiceReader
+  caraArriba: 2
+  caraAbajo: 5
+  caraDerecha: 4
+  caraIzquierda: 3
+  caraDelante: 1
+  caraDetras: 6
+  velocidadQuieto: 0.05
+  tiempoQuieto: 0.5
+  alineacionMinima: 0.9
+  OnDiceResult:
+    m_PersistentCalls:
+      m_Calls: []
 --- !u!1 &432546855
 GameObject:
   m_ObjectHideFlags: 0
