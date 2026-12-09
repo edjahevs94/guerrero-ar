@@ -46,8 +46,8 @@
 | Colisiones con lo real (EffectMesh Colliders) | ✅ |
 | Dado que se agarra con la mano, se lanza y choca | ✅ Probado en gafas |
 | Guerrero en la escena con animación de reposo | ✅ Probado en gafas |
-| Leer el número del dado | ❌ Siguiente paso |
-| NavMesh sobre la malla y movimiento del guerrero | ❌ |
+| Leer el número del dado (`DiceReader.cs`) | ✅ Probado en gafas, los números coinciden |
+| NavMesh sobre la malla y movimiento del guerrero | ❌ Siguiente paso |
 | Gestos | ❌ |
 | Goblins según el dado | ❌ (falta un modelo de goblin; el demo de Toon RTS solo trae el caballero) |
 | Combate y daño | ❌ |
@@ -58,7 +58,7 @@
 ### Malla de la habitación
 - Se ve desde el Editor con Link y también como APK.
 - El error de APK `ERROR_PACKAGE_UNTRUSTED(-10035)` era por **no tener cuenta de desarrollador** configurada. Ya está resuelto.
-- En el Editor con Link: **gafas puestas → entrar en Link → Ctrl + P**.
+- En el Editor con Link: **gafas puestas → entrar en Link → Ctrl + P**. Si Link está inestable (en el log: `The pipe has been ended`), MRUK da `Found 0 room V1 anchors` → `Loading prefab room N` y no hay malla. Solución: reconectar Link y volver a darle a Play.
   - Si se da a Play antes, MRUK no encuentra la habitación en 5000 ms y carga una habitación de ejemplo, que no tiene malla.
   - En la app Meta Horizon Link del PC, *Settings → Developer*: Passthrough over Link y Spatial Data over Link activados.
 
@@ -68,6 +68,25 @@
 - Rigidbody: Use Gravity ✅, **Is Kinematic ✅ al inicio**.
   - *EffectMesh → On Global Mesh Load Complete* pone `Rigidbody.isKinematic = false`. Así el dado no cae antes de que cargue la malla.
 - Mejora opcional: Collision Detection **Continuous Dynamic** e **Interpolate**, si al lanzarlo rápido atraviesa la malla.
+
+### Lectura del dado: `Assets/Scripts/DiceReader.cs` (componente en el dado)
+- Caras según la dirección local del dado:
+
+  | Dirección | Número |
+  |---|---|
+  | +Y | 2 |
+  | −Y | 5 |
+  | +X | 4 |
+  | −X | 3 |
+  | +Z | 1 |
+  | −Z | 6 |
+
+  Se vio con el gizmo en modo **Local** (tecla X en la Scene view). Las caras opuestas suman 7.
+- **Cuándo lee:** solo después de que el dado se haya movido. No lee mientras está agarrado (kinematic). Lee tras **0.5 s quieto** (velocidad < 0.05).
+- **Si queda inclinado** (alineación < 0.9) no da resultado y escribe "Dado inclinado".
+- **Qué produce:** `Debug.Log("Dado: X")` + evento **`OnDiceResult(int)`**, para conectarlo al GameManager y los goblins. También guarda el número en la propiedad `UltimoResultado`.
+- **Ver los resultados:** en la Console, escribir **`Dado`** en el buscador u ocultar los avisos (⚠). Hay más de 999 avisos `MRUK EnableWorldLock…` que son normales pero tapan todo.
+- **Si la malla no carga,** el dado se queda kinematic y no da resultado.
 
 ### Guerrero (Toon RTS demo)
 - `Assets/Toon_RTS_demo/`: `models/ToonRTS_demo_Knight.FBX` (rig Generic) y material `DemoMat` (URP/Lit).
@@ -87,8 +106,13 @@
 
 ## Plan (orden propuesto)
 1. ~~Colocar el guerrero y probarlo en las gafas~~ ✅ → hacer un **commit**, que debe incluir `Toon_RTS_demo/`.
-2. **Leer el número del dado** (solo sirve para invocar goblins). Script que espera a que el Rigidbody se quede quieto y busca la cara que mira hacia arriba (`Vector3.up`). Mostrar el número en pantalla.
-3. **NavMesh en tiempo real sobre la malla escaneada** (MRUK Scene Navigation) y `NavMeshAgent` en el guerrero para avanzar sin atravesar muebles.
+2. ~~**Leer el número del dado**~~ ✅ (`DiceReader.cs`). Pendiente más adelante: mostrar el número en un texto flotante.
+3. **NavMesh en tiempo real sobre la malla escaneada** (SIGUIENTE).
+   - No hay que instalar nada: MRUK trae el componente **`SceneNavigation`** (puede usar `GLOBAL_MESH`) y el paquete AI Navigation 1.1.4 ya está.
+   - Ajustar el agente (radio, altura, cuánto puede subir) al tamaño del caballero.
+   - **Cuidado:** con la malla 3D, las mesas también parecen "suelo". Hay que limitar el NavMesh al suelo real.
+   - Poner un `NavMeshAgent` en el guerrero y hacer un script de prueba para que avance, con `combat_walk` al moverse e `idle` al parar.
+   - Los goblins usarán este mismo NavMesh.
 4. **Gestos** con Interaction SDK.
    - El pulgar arriba ya viene listo en el SDK.
    - Apuntar y palma abierta: Shape Recognizer.
