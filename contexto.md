@@ -1,72 +1,107 @@
-# Contexto del proyecto guerreroar (4 de diciembre de 2026)
+# Contexto del proyecto guerreroar / BatallAR (actualizado 9 de diciembre de 2026)
+
+## Forma de trabajo (IMPORTANTE)
+- **No modificar nada del proyecto sin avisar antes.** Claude diagnostica leyendo archivos de escena, `.meta` y logs, **propone** el cambio y el usuario lo hace en Unity o lo aprueba.
+- Si hace falta crear o editar un archivo (por ejemplo, un script C#), Claude **avisa primero y espera el permiso**.
+- Se trabaja **paso a paso**: el usuario hace el cambio en Unity, **guarda la escena (Ctrl + S)** y Claude revisa el `.unity` guardado para confirmarlo.
+  - Si la escena no tiene los cambios, normalmente es que no se guardó: hay un `*` en la pestaña o se cambió otra escena.
+- Idioma: español.
 
 ## El proyecto
-- **Unity 6000.5.0f1**, URP, proyecto de realidad mixta para **Meta Quest 3**.
-- Paquetes principales: Meta MR Utility Kit (MRUK) 210, Meta Interaction SDK 210, OpenXR + Meta XR Feature, AR Foundation 6.5.
-- Escena principal: `Assets/Scenes/SampleScene.unity`.
-  - `[BuildingBlock] Camera Rig` (OVRManager, Tracking Origin = Floor Level)
+- **Unity 6000.5.0f1**, URP, realidad mixta para **Meta Quest 3**.
+- Paquetes: Meta MR Utility Kit (MRUK) 210, Meta Interaction SDK 210, OpenXR + Meta XR Feature, AR Foundation 6.5.
+- **Repositorio:** https://github.com/edjahevs94/guerrero-ar (rama `master`). `.gitignore` de Unity ya creado.
+- Escena principal (la única en Build Settings): `Assets/Scenes/SampleScene.unity`.
+  - `[BuildingBlock] Camera Rig`: OVRManager, Tracking Origin = **Floor Level** (Y = 0 es el suelo real), Hand Tracking = Controllers And Hands.
   - `[BuildingBlock] Passthrough`
-  - `[BuildingBlock] MR Utility Kit` (Data Source = Device With Prefab Fallback)
-  - `[BuildingBlock] EffectMesh - Global Mesh`
-  - `OVRComprehensiveInteractionRig` (manos y mandos que pueden agarrar)
-  - Dado `Dice_d6_Plastic Glossy Pure blue` (asset `Assets/Dice_6`)
+  - `[BuildingBlock] MR Utility Kit`: Data Source = Device With Prefab Fallback.
+  - `[BuildingBlock] EffectMesh - Global Mesh`: material `Wireframe`, **Colliders ✅**.
+  - `OVRComprehensiveInteractionRig`: manos y mandos.
+  - Dado `Dice_d6_Plastic Glossy Pure blue` (asset `Assets/Dice_6`).
+  - `Directional Light`: rotación (50, -30, 0), sin sombras.
+  - Guerrero `ToonRTS_demo_Knight` (asset `Assets/Toon_RTS_demo`).
 
-## Problema 1: la malla de la habitación no se veía
+## Objetivo: BatallAR (enunciado resumido)
+- **Dado virtual** que se lanza y choca con lo real: paredes, mesas, objetos.
+- **Menú:** color del dado, tamaño del dado y activar/anular la gravedad.
+- **Guerrero** (el enunciado dice "robot"; usamos el caballero de Toon RTS) controlado por gestos.
+- **Dado para invocar:** el número que sale indica cuántos goblins aparecen (un 6 → 6 goblins).
+- **Combate:** gesto de ataque → lanzar el dado → daño = número del dado.
+- El guerrero y los enemigos **no atraviesan objetos** y les afecta la gravedad.
+- La malla del entorno se muestra pegada a las superficies.
+- **Gestos:**
+  - **Pulgar arriba:** trae el dado de vuelta a la mano. **Decidido:** no crea uno nuevo.
+  - Palma abierta tipo karate chop: el guerrero ataca.
+  - Palma abierta girada a la izquierda o a la derecha: el guerrero gira.
+  - Dedo apuntando adelante: el guerrero avanza.
 
-### Causas encontradas
-1. **Material equivocado.** El EffectMesh tenía un material de manos (`Unity_Hand_HDR…` / `Interactables 2`) en lugar de `Wireframe`. **Arreglado:** ahora usa `Wireframe.mat`, del paquete MRUK.
-2. **El EffectMesh solo dibuja `GLOBAL_MESH`**, es decir, el escaneo 3D real. Las habitaciones de ejemplo de MRUK no tienen ese escaneo. Si MRUK carga una habitación de ejemplo (`Loading prefab room N` en el log), no se ve nada.
-3. **Como APK, el Quest de la escuela bloquea los escaneos.** El log del visor (`adb logcat`) muestra:
-   ```
-   RPC not allowed for discoverSpacesV2 due to ERROR_PACKAGE_UNTRUSTED(-10035)
-   ```
-   El visor está gestionado por la escuela y trata las apps instaladas por APK como "no de confianza". Pasa en **todos los proyectos**, no es un fallo del proyecto. El permiso `USE_SCENE` sí está declarado y concedido.
-4. **En el Editor, MRUK se rinde si las gafas no están listas.** Si se da a Play sin gafas puestas o sin Link, sale `XR_ERROR_FORM_FACTOR_UNAVAILABLE`, o `Anchor discovery did not finish within 5000 ms`, y MRUK carga una habitación de ejemplo.
+## Estado
 
-### Cómo se ve la malla ahora (confirmado)
-- Probar desde el **Editor con Meta Horizon Link**.
-- En la app Meta Horizon Link del PC → *Settings → Developer*, activados: **Passthrough over Meta Horizon Link** y **Spatial Data over Meta Horizon Link**.
-- Orden importante: **gafas puestas → entrar en Link → Ctrl + P en Unity.**
-- Log correcto: `Found 1 room V1 anchors` y `Finished BVH worker thread for global mesh`.
+| Requisito | Estado |
+|---|---|
+| Escaneo y malla visible | ✅ Funciona (también como APK) |
+| Colisiones con lo real (EffectMesh Colliders) | ✅ |
+| Dado que se agarra con la mano, se lanza y choca | ✅ Probado en gafas |
+| Guerrero en la escena con animación de reposo | ✅ Colocado; falta probar en gafas (tamaño) |
+| Leer el número del dado | ❌ Siguiente paso |
+| NavMesh sobre la malla y movimiento del guerrero | ❌ |
+| Gestos | ❌ |
+| Goblins según el dado | ❌ (falta un modelo de goblin; el demo de Toon RTS solo trae el caballero) |
+| Combate y daño | ❌ |
+| Menú (color, tamaño, gravedad) | ❌ |
 
-### Para que funcione como APK
-Hace falta una de estas dos cosas:
-- que el **administrador de la escuela** permita la app en el visor gestionado, o
-- un **Quest 3 / 3S propio**, vinculado a la cuenta de desarrollador.
+## Detalles de lo hecho
 
-La cuenta de desarrollador de Meta ya está **verificada** y tiene un equipo creado.
+### Malla de la habitación
+- Se ve desde el Editor con Link y también como APK.
+- El error de APK `ERROR_PACKAGE_UNTRUSTED(-10035)` era por **no tener cuenta de desarrollador** configurada. Ya está resuelto.
+- En el Editor con Link: **gafas puestas → entrar en Link → Ctrl + P**.
+  - Si se da a Play antes, MRUK no encuentra la habitación en 5000 ms y carga una habitación de ejemplo, que no tiene malla.
+  - En la app Meta Horizon Link del PC, *Settings → Developer*: Passthrough over Link y Spatial Data over Link activados.
 
-## Problema 2: interactuar con un dado (solo manos)
+### Dado
+- Posición (0, 1, 0.4), escala 0.08 (unos 11 cm), BoxCollider del prefab.
+- `ISDK_HandGrabInteraction` (hijo del dado) + `Grabbable` (Throw When Unselected ✅) + `Rigidbody`.
+- Rigidbody: Use Gravity ✅, **Is Kinematic ✅ al inicio**.
+  - *EffectMesh → On Global Mesh Load Complete* pone `Rigidbody.isKinematic = false`. Así el dado no cae antes de que cargue la malla.
+- Mejora opcional: Collision Detection **Continuous Dynamic** e **Interpolate**, si al lanzarlo rápido atraviesa la malla.
 
-### Hecho y guardado en la escena
-- Dado en la posición **(0, 1, 0.4)**, escala 0.08 (unos 11 cm).
-- **Interaction SDK → Add OVR Comprehensive Interaction Rig**: rig de manos y mandos.
-- **Interaction SDK → Add Grab Interaction** sobre el dado: `ISDK_HandGrabInteraction` + `Grabbable` + `Rigidbody`.
-- Rigidbody: **Use Gravity ✅, Is Kinematic ❌**, para que el dado caiga y se pueda lanzar.
-- OVRManager: **Hand Tracking Support = Controllers And Hands**.
-- EffectMesh: **Colliders ✅**, para que el dado choque con la habitación escaneada.
+### Guerrero (Toon RTS demo)
+- `Assets/Toon_RTS_demo/`: `models/ToonRTS_demo_Knight.FBX` (rig Generic) y material `DemoMat` (URP/Lit).
+- Animaciones en `animations/`:
 
-### Pendiente o posible problema
-- Si el dado **atraviesa el suelo al empezar** es porque cae antes de que cargue la malla. Solución:
-  1. Rigidbody **Is Kinematic ✅**.
-  2. En *Effect Mesh Event → On Global Mesh Load Complete*, añadir el dado → `Rigidbody.isKinematic` = desmarcado.
-- Falta probarlo en las gafas.
+  | Animación | En bucle |
+  |---|---|
+  | `combat_idle` | sí |
+  | `combat_walk` | sí |
+  | `charge` | sí |
+  | `attack_B` | no |
 
-## Subir a GitHub (pendiente)
-- El proyecto **todavía no es un repositorio git**.
-- Hay que crear un **`.gitignore` para Unity antes del primer push**.
-  - No subir: `Library/` (unos 14 GB), `Temp/`, `Logs/`, `UserSettings/`, `*.apk` (unos 82 MB), `*_BurstDebugInformation_DoNotShip/`, `*.csproj`, `*.sln`.
-  - Sí subir: `Assets/` (con los `.meta`), `Packages/` y `ProjectSettings/`.
-- En `Assets/` no hay archivos de más de 50 MB.
+- `Knight_Animator.controller`: estado por defecto `WK_heavy_infantry_05_combat_idle`.
+- En la escena: posición **(0, 0, 1.5)**, rotación **(0, 180, 0)**, escala 1, Animator con `Knight_Animator`.
+- La escena de demostración `sample_scene/ToonRTS__SampleScene.unity` **no debe ir en Build Settings**.
+- La luz es necesaria aunque sea realidad aumentada: el passthrough no ilumina los objetos virtuales con URP/Lit.
 
-## Herramientas útiles para diagnosticar
+## Plan (orden propuesto)
+1. ~~Colocar el guerrero~~ → **probarlo en las gafas** (comprobar tamaño y animación) y hacer un **commit**, que debe incluir `Toon_RTS_demo/`.
+2. **Leer el número del dado.** Script que espera a que el Rigidbody se quede quieto y busca la cara que mira hacia arriba (`Vector3.up`). Mostrar el número en pantalla.
+3. **NavMesh en tiempo real sobre la malla escaneada** (MRUK Scene Navigation) y `NavMeshAgent` en el guerrero para avanzar sin atravesar muebles.
+4. **Gestos** con Interaction SDK.
+   - El pulgar arriba ya viene listo en el SDK.
+   - Apuntar y palma abierta: Shape Recognizer.
+   - Karate chop y giro de palma: Shape + Transform/Velocity Recognizer.
+   - Cada gesto llama a una función del guerrero.
+5. **Goblins:** conseguir el modelo e invocar N según el dado.
+6. **Combate:** GameManager con fases Invocación → Combate, vida de los goblins y daño = número del dado.
+7. **Menú:** panel de Interaction SDK con botones Poke y slider (color = material, tamaño = escala, gravedad = `useGravity` / `Physics.gravity`).
+
+## Herramientas para diagnosticar
 - Log del Editor: `Logs/Editor.log`. Buscar `MRUK Shared:` y `Loading prefab room`.
+  - Correcto: `Found 1 room V1 anchors` y `Finished BVH worker thread for global mesh`.
 - Log del visor:
   ```
   "C:\Program Files\Unity\Hub\Editor\6000.5.0f1\Editor\Data\PlaybackEngines\AndroidPlayer\SDK\platform-tools\adb.exe" logcat
   ```
   Buscar `MRUK` y `PACKAGE_UNTRUSTED`.
-- Nombre del paquete de la app: `com.DefaultCompany.VRTemplate`. Es el de la plantilla; conviene cambiarlo por uno propio.
-
-## Preferencia de trabajo
-- **No modificar nada del proyecto sin avisar antes.** Diagnosticar leyendo archivos y logs, proponer el cambio y dejar que el usuario lo haga o lo apruebe.
+- Nombre del paquete: sigue siendo `com.DefaultCompany.VRTemplate` (Company: `DefaultCompany`). **Pendiente** cambiarlo por uno propio.
+- Cambios que Unity hace solo y no importan: `OpenXRPackageSettings.asset` y `SampleScene.scenetemplate`.
