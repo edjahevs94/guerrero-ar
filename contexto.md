@@ -26,11 +26,11 @@
 - **Dado virtual** que se lanza y choca con lo real: paredes, mesas, objetos.
 - **Menú:** color del dado, tamaño del dado y activar/anular la gravedad.
 - **Guerrero** (el enunciado dice "robot"; usamos el caballero de Toon RTS) controlado por gestos.
-- **Dado para invocar:** el número que sale indica cuántos goblins aparecen (un 6 → 6 goblins).
+- **Dado para invocar:** el número que sale indica cuántos enemigos aparecen (un 6 → 6). **Decidido 10-dic:** los enemigos son **esqueletos** (Toon RTS Undead demo), no goblins.
 - **Combate (decidido 9-dic, cambia el enunciado): NO depende del dado.**
   - **Daño fijo** del guerrero (de momento).
-  - Los **goblins van hacia el guerrero y le atacan**. El guerrero tiene **vida** y **puede perder**.
-  - **Victoria** = matar a todos los goblins → se vuelve a tirar el dado para **otra ronda**.
+  - Los **esqueletos van hacia el guerrero y le atacan**. El guerrero tiene **vida** y **puede perder**.
+  - **Victoria** = matar a todos los esqueletos → se vuelve a tirar el dado para **otra ronda**.
 - **Escala, decidido 9-dic: "modo mesa".** El guerrero es **pequeño (~15–18 cm)** y la batalla ocurre **sobre una mesa real**, como un juego de mesa. El dado se tira sobre la misma mesa.
 - El guerrero y los enemigos **no atraviesan objetos** y les afecta la gravedad.
 - La malla del entorno se muestra pegada a las superficies.
@@ -57,7 +57,9 @@
 | Gestos girar: palma abajo → derecha, palma arriba → izquierda, continuo (`PalmaAbajoPose`, `PalmaArribaPose`) | ✅ Probado en gafas |
 | Gesto karate chop → atacar (`PalmaPose` + `PalmSwipe` → `WarriorController.Atacar()`) | ✅ Probado en gafas |
 | **Todos los gestos del enunciado** | ✅ |
-| Goblins según el dado | ❌ (falta un modelo de goblin; el demo de Toon RTS solo trae el caballero) |
+| Prefab del esqueleto (`Assets/Enemigos/Esqueleto` + `Skeleton_Animator`) | ✅ Revisado |
+| Invocar N esqueletos con el dado (`SkeletonSpawner.cs`) | ❌ Siguiente paso (código propuesto) |
+| IA de los esqueletos | ❌ |
 | Combate y daño | ❌ |
 | Menú (color, tamaño, gravedad) | ❌ |
 
@@ -92,7 +94,7 @@
   Se vio con el gizmo en modo **Local** (tecla X en la Scene view). Las caras opuestas suman 7.
 - **Cuándo lee:** solo después de que el dado se haya movido. No lee mientras está agarrado (kinematic). Lee tras **0.5 s quieto** (velocidad < 0.05).
 - **Si queda inclinado** (alineación < 0.9) no da resultado y escribe "Dado inclinado".
-- **Qué produce:** `Debug.Log("Dado: X")` + evento **`OnDiceResult(int)`**, para conectarlo al GameManager y los goblins. También guarda el número en la propiedad `UltimoResultado`.
+- **Qué produce:** `Debug.Log("Dado: X")` + evento **`OnDiceResult(int)`**, para conectarlo al GameManager y a los esqueletos. También guarda el número en la propiedad `UltimoResultado`.
 - **Ver los resultados:** en la Console, escribir **`Dado`** en el buscador u ocultar los avisos (⚠). Hay más de 999 avisos `MRUK EnableWorldLock…` que son normales pero tapan todo.
 - **Si la malla no carga,** el dado se queda kinematic y no da resultado.
 
@@ -153,7 +155,7 @@
   2. Elige la **más cercana delante del jugador** (las de detrás puntúan ×3 la distancia).
   3. Con `NavMesh.SamplePosition` busca el punto del NavMesh más cercano al centro del tablero (radio 0.5).
   4. Mueve el caballero ahí, **activa el NavMeshAgent**, hace `Warp` y lo gira hacia el jugador.
-- Guarda la mesa en **`MesaActual`**, para que los goblins aparezcan después en la misma mesa.
+- Guarda la mesa en **`MesaActual`**, para que los esqueletos aparezcan después en la misma mesa.
 - Escribe en la Console `Guerrero colocado en la mesa TABLE`, o un aviso si no hay mesas o NavMesh.
 
 ### Movimiento del guerrero: `Assets/Scripts/WarriorController.cs` (componente en el caballero)
@@ -168,7 +170,7 @@
   | `GirarIzquierda()` / `GirarDerecha()` | Gira 45° de forma suave, en 0.25 s (lo usa el teclado A/D) |
   | `EmpezarGirarIzquierda()` / `EmpezarGirarDerecha()` | Empieza a girar sin parar a `velocidadGiro` (90°/s) |
   | `PararGirarIzquierda()` / `PararGirarDerecha()` | Para el giro, **solo si es de ese lado**. Así, al cambiar de palma arriba a abajo, el "parar" de una pose no corta el giro de la otra. |
-  | `Atacar()` | Se para y reproduce `attack_B` desde el principio. A los `momentoGolpe` (0.4 s) escribe `Guerrero: ¡golpe!` y lanza el evento **`OnGolpe`** (aquí irá el daño a los goblins). Termina a los `duracionAtaque` (1 s). Mientras ataca: no camina, no gira, no cambia de animación e ignora otro `Atacar()`. |
+  | `Atacar()` | Se para y reproduce `attack_B` desde el principio. A los `momentoGolpe` (0.4 s) escribe `Guerrero: ¡golpe!` y lanza el evento **`OnGolpe`** (aquí irá el daño a los esqueletos). Termina a los `duracionAtaque` (1 s). Mientras ataca: no camina, no gira, no cambia de animación e ignora otro `Atacar()`. |
 
 - Propiedad pública **`Atacando`**, para que el combate sepa si está atacando.
 
@@ -261,7 +263,7 @@
    - ~~NavMesh sobre las mesas (`SceneNavigation`)~~ ✅
    - ~~Guerrero colocado sobre la mesa (`PlaceOnTable`)~~ ✅
    - ~~Guerrero caminando y girando (`WarriorController`)~~ ✅
-   - Los goblins usarán este mismo NavMesh y aparecerán en `MesaActual`.
+   - Los esqueletos usarán este mismo NavMesh y aparecerán en `MesaActual`.
    - Pendiente comprobar: si el tamaño del caballero gusta. Si se cambia mucho, ajustar también Agent Radius y Height.
 4. ~~**Gestos** con Interaction SDK~~ ✅ (todos). Ver arriba "Gestos: cómo se monta uno".
 
@@ -273,13 +275,43 @@
    | Palma abajo (mantener) | `EmpezarGirarDerecha()` / `PararGirarDerecha()` | ✅ |
    | Karate chop | `PalmSwipe` On Golpe Abajo → `WarriorController.Atacar()` | ✅ |
 
-5. **Goblins** (SIGUIENTE): conseguir el modelo e invocar N según el dado (`DiceReader.OnDiceResult(int)`) en la mesa del guerrero (`PlaceOnTable.MesaActual`).
+5. **Esqueletos** (SIGUIENTE).
+   - **Modelo:** `Assets/Toon_RTS/unded_Demo/` (Toon RTS Undead demo).
+     - `model/UD_demo_character.FBX` con rig **Humanoid** y prefab `prefab/UD_demo_character.prefab`.
+     - El prefab tiene Animator **sin controller** y **Apply Root Motion activado**: se controlará desde un script.
+     - Material `Undead_RTS_units_demo` con **URP/Lit** ✅.
+     - Animaciones (Humanoid): `UD_infantry_05_combat_idle` (bucle), `UD_infantry_06_combat_walk` (bucle) y `UD_infantry_07_attack_A` (una vez).
+     - **No hay animación de morir ni de recibir daño:** la muerte se simulará (caerse, hundirse o encogerse).
+     - La escena `demo_scene/ToonRTS_Undead_demo_scene.unity` **no va en Build Settings**.
+   - ~~**5a. Prefab del esqueleto**~~ ✅ (revisado):
+     - `Assets/Enemigos/Esqueleto.prefab` = **Prefab Variant** de `UD_demo_character`, para no tocar los archivos del paquete.
+       - Scale **0.1**.
+       - Animator: Controller = `Skeleton_Animator`, **Apply Root Motion desmarcado**.
+       - **Nav Mesh Agent desactivado** (lo activa el spawner): Speed 0.1, Angular 360, Accel 1, Stopping 0.04, Radius 0.03, Height 0.2.
+       - **No se pone en la escena**: lo crea el spawner.
+     - `Assets/Enemigos/Skeleton_Animator.controller`: `UD_infantry_05_combat_idle` (**por defecto**), `UD_infantry_06_combat_walk` y `UD_infantry_07_attack_A`, **sin transiciones**, igual que el caballero.
+   - **5b. `Assets/Scripts/SkeletonSpawner.cs`** (SIGUIENTE; código propuesto, pendiente de crear):
+     - Función **`Invocar(int cantidad)`**, conectada a *Dice Reader → On Dice Result* como **Dynamic int**.
+     - Busca puntos al azar del tablero de `PlaceOnTable.MesaActual` (`PlaneRect`, en coordenadas locales X/Y de la mesa) que:
+       - estén en el NavMesh (`SamplePosition`, radio 0.05);
+       - queden a **≥ 0.15 m del guerrero**;
+       - queden a **≥ 0.06 m entre esqueletos**;
+       - hasta 40 intentos por esqueleto.
+     - Crea cada esqueleto **mirando al guerrero** y **copia el `agentTypeID` del agente del caballero**: los agentes creados en tiempo de juego no reciben el tipo de agente de `SceneNavigation`. Luego activa el agente y hace `Warp`.
+     - **Una ronda cada vez** (`soloSiNoQuedan`): si quedan vivos, no invoca más. Lista pública **`Vivos`**.
+     - **Prueba con teclado:** las teclas **1-6** invocan esa cantidad.
+     - Mensajes en la Console: `Spawner: invocados X de N esqueletos`.
+     - **Montaje en la escena:** objeto vacío `SkeletonSpawner` con el componente.
+       - Prefab Esqueleto = `Esqueleto`
+       - Colocador Guerrero = caballero
+       - Agente Guerrero = caballero
+   - **5c. IA:** ir hacia el guerrero y atacarle al llegar.
 6. **Combate:**
-   - Script de **vida** compartido por el guerrero y los goblins.
-   - **IA de goblin:** NavMeshAgent hacia el guerrero y ataque cada X segundos al estar cerca.
-   - **Ataque del guerrero:** daño fijo a los goblins de delante.
+   - Script de **vida** compartido por el guerrero y los esqueletos.
+   - **IA de esqueleto:** NavMeshAgent hacia el guerrero y ataque cada X segundos al estar cerca.
+   - **Ataque del guerrero:** daño fijo a los esqueletos de delante (con el evento `OnGolpe`).
    - **GameManager** con fases: esperar dado → combate → victoria (nueva ronda) / derrota.
-   - **Interfaz:** vida del guerrero y goblins restantes.
+   - **Interfaz:** vida del guerrero y esqueletos restantes.
 7. **Menú:** panel de Interaction SDK con botones Poke y slider (color = material, tamaño = escala, gravedad = `useGravity` / `Physics.gravity`).
 
 ## Herramientas para diagnosticar
