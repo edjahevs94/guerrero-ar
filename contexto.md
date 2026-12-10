@@ -55,7 +55,8 @@
 | Gesto pulgar arriba → traer el dado a la mano (`ThumbsUpPose` + `DiceReturn.cs`) | ✅ Probado en gafas |
 | Gesto apuntar → avanzar mientras se mantiene (`ApuntarPose` + forma `Apuntar`) | ✅ Probado en gafas |
 | Gestos girar: palma abajo → derecha, palma arriba → izquierda, continuo (`PalmaAbajoPose`, `PalmaArribaPose`) | ✅ Probado en gafas |
-| Gesto karate chop (atacar) | ❌ Siguiente paso (detector ya hecho: `PalmaPose` + `PalmSwipe` → On Golpe Abajo) |
+| Gesto karate chop → atacar (`PalmaPose` + `PalmSwipe` → `WarriorController.Atacar()`) | ✅ Probado en gafas |
+| **Todos los gestos del enunciado** | ✅ |
 | Goblins según el dado | ❌ (falta un modelo de goblin; el demo de Toon RTS solo trae el caballero) |
 | Combate y daño | ❌ |
 | Menú (color, tamaño, gravedad) | ❌ |
@@ -114,7 +115,8 @@
     - Si se deja activado, da "Failed to create agent… not close enough to the NavMesh", porque al empezar todavía no hay NavMesh.
   - Componente **Place On Table** (radio de búsqueda 0.5).
   - Componente **Warrior Controller** (ver más abajo).
-- `Knight_Animator` tiene dos estados, **sin transiciones ni parámetros**: el script cambia de uno a otro con `CrossFade`.
+- `Knight_Animator` tiene tres estados, **sin transiciones ni parámetros**: el script cambia de uno a otro con `CrossFade`.
+  - `WK_heavy_infantry_08_attack_B` (ataque)
   - `WK_heavy_infantry_05_combat_idle` (por defecto)
   - `WK_heavy_infantry_06_combat_walk`
 - La escena de demostración `sample_scene/ToonRTS__SampleScene.unity` **no debe ir en Build Settings**.
@@ -166,10 +168,14 @@
   | `GirarIzquierda()` / `GirarDerecha()` | Gira 45° de forma suave, en 0.25 s (lo usa el teclado A/D) |
   | `EmpezarGirarIzquierda()` / `EmpezarGirarDerecha()` | Empieza a girar sin parar a `velocidadGiro` (90°/s) |
   | `PararGirarIzquierda()` / `PararGirarDerecha()` | Para el giro, **solo si es de ese lado**. Así, al cambiar de palma arriba a abajo, el "parar" de una pose no corta el giro de la otra. |
+  | `Atacar()` | Se para y reproduce `attack_B` desde el principio. A los `momentoGolpe` (0.4 s) escribe `Guerrero: ¡golpe!` y lanza el evento **`OnGolpe`** (aquí irá el daño a los goblins). Termina a los `duracionAtaque` (1 s). Mientras ataca: no camina, no gira, no cambia de animación e ignora otro `Atacar()`. |
+
+- Propiedad pública **`Atacando`**, para que el combate sepa si está atacando.
 
 - **Borde de la mesa:** el destino pasa por `NavMesh.SamplePosition`, así que el guerrero se para en el borde y no se cae.
 - **Animación:** `walk` si la velocidad del agente es mayor de 1 cm/s; si no, `idle`. Los nombres de los estados son configurables en el Inspector.
-- **Prueba con teclado** (`tecladoPrueba` ✅): **W** mantener = avanzar, **A/D** = girar.
+- **Prueba con teclado** (`tecladoPrueba` ✅): **W** mantener = avanzar, **A/D** = girar, **Espacio** = atacar.
+- El archivo está guardado en codificación Windows-1252 (las tildes de los comentarios salen raras en otros editores). No afecta.
   - Hay que **hacer clic en la pestaña Game** para que el teclado llegue al juego.
   - En las gafas sin teclado no hace nada.
 - Si el guerrero parece que patina o va lento respecto a la animación, ajustar *Speed* del Nav Mesh Agent (ahora 0.15).
@@ -237,14 +243,14 @@
   - When Selected → `EmpezarGirarIzquierda()`. When Unselected → `PararGirarIzquierda()`.
 - Orientaciones disponibles en el SDK: WristUp/Down, PalmDown/Up, PalmTowardsFace/AwayFromFace, FingersUp/Down, PinchClear. **No hay "palma a la izquierda/derecha".**
 
-### Karate chop (pendiente de conectar): `PalmaPose` + `Assets/Scripts/PalmSwipe.cs`
+### Karate chop → atacar: `PalmaPose` + `Assets/Scripts/PalmSwipe.cs`
 - **`PalmaPose`:**
   - Shapes = `FingersFlexionAllOpen` + `FingersAllNotClosed`, **sin orientación**.
   - When Selected → `PalmSwipe.PalmaAbierta()`; When Unselected → `PalmSwipe.PalmaCerrada()`.
 - **`PalmSwipe`** (componente en `PalmaPose`): mide la velocidad de `RightHandAnchor` mientras la mano está abierta.
   - Eventos **On Golpe Izquierda / Derecha / Abajo**. Izquierda y derecha están **vacíos** (ya no se usan para girar).
-  - **On Golpe Abajo** se conectará a `Atacar()`.
-  - Velocidad mínima 1.2 m/s, que fue demasiado alta para los golpes laterales. Para el chop habrá que probarla y quizá bajarla a 0.8.
+  - **On Golpe Abajo** → caballero → **`WarriorController.Atacar()`**.
+  - **Velocidad Minima = 0.8 m/s.** Cuanto más bajo, más sensible: 1.2 obliga a golpear fuerte y 0.5 puede atacar sin querer.
   - Espera de 0.6 s tras un golpe; ignora saltos de más de 8 m/s.
   - Escribe `Gesto: golpe …` en la Console.
 
@@ -257,7 +263,7 @@
    - ~~Guerrero caminando y girando (`WarriorController`)~~ ✅
    - Los goblins usarán este mismo NavMesh y aparecerán en `MesaActual`.
    - Pendiente comprobar: si el tamaño del caballero gusta. Si se cambia mucho, ajustar también Agent Radius y Height.
-4. **Gestos** con Interaction SDK (EN CURSO). Ver arriba "Gestos: cómo se monta uno".
+4. ~~**Gestos** con Interaction SDK~~ ✅ (todos). Ver arriba "Gestos: cómo se monta uno".
 
    | Gesto | Llama a | Estado |
    |---|---|---|
@@ -265,11 +271,9 @@
    | Dedo apuntando adelante (mantener) | *When Selected* → `WarriorController.EmpezarAvanzar()`; *When Unselected* → `PararAvanzar()` | ✅ |
    | Palma arriba (mantener) | `EmpezarGirarIzquierda()` / `PararGirarIzquierda()` | ✅ |
    | Palma abajo (mantener) | `EmpezarGirarDerecha()` / `PararGirarDerecha()` | ✅ |
-   | Karate chop | `PalmSwipe` On Golpe Abajo → `Atacar()` (por hacer) | **SIGUIENTE** |
+   | Karate chop | `PalmSwipe` On Golpe Abajo → `WarriorController.Atacar()` | ✅ |
 
-   - **Karate chop:** el detector ya existe (`PalmSwipe` → On Golpe Abajo). Falta añadir `Atacar()` en `WarriorController`, con la animación `WK_heavy_infantry_08_attack_B` (no está en bucle).
-     - **Ojo:** al bajar la mano de canto, puede pasar un instante por "palma abajo" y girar un poco. Comprobarlo al probar.
-5. **Goblins:** conseguir el modelo e invocar N según el dado.
+5. **Goblins** (SIGUIENTE): conseguir el modelo e invocar N según el dado (`DiceReader.OnDiceResult(int)`) en la mesa del guerrero (`PlaceOnTable.MesaActual`).
 6. **Combate:**
    - Script de **vida** compartido por el guerrero y los goblins.
    - **IA de goblin:** NavMeshAgent hacia el guerrero y ataque cada X segundos al estar cerca.

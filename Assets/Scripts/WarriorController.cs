@@ -2,6 +2,7 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.InputSystem;
+using UnityEngine.Events;
 
 // Controla el movimiento del guerrero sobre el NavMesh y sus animaciones.
 // Los gestos llamarán a: EmpezarAvanzar / PararAvanzar / Avanzar / GirarIzquierda / GirarDerecha
@@ -25,6 +26,16 @@ public class WarriorController : MonoBehaviour
 
     [Header("Prueba con teclado en el Editor: W avanzar, A/D girar")]
     public bool tecladoPrueba = true;
+    [Header("Ataque")]
+    public string estadoAtaque = "WK_heavy_infantry_08_attack_B";
+    [Tooltip("Duración total de la animación de ataque (s)")]
+    public float duracionAtaque = 1.0f;
+    [Tooltip("Momento del golpe dentro de la animación (s): ahí se hará el daño")]
+    public float momentoGolpe = 0.4f;
+    [Tooltip("Se lanza en el momento del golpe (para el combate)")]
+    public UnityEvent OnGolpe;
+
+    public bool Atacando { get; private set; }
 
     NavMeshAgent agent;
     Animator anim;
@@ -46,13 +57,14 @@ public class WarriorController : MonoBehaviour
         if (!agent.enabled || !agent.isOnNavMesh) return;
 
         if (tecladoPrueba) LeerTeclado();
-        if (giroContinuo != 0 && !girando)
+        if (giroContinuo != 0 && !girando && !Atacando)
             transform.Rotate(0f, giroContinuo * velocidadGiro * Time.deltaTime, 0f);
-        if (avanzandoSinParar && !girando)
+        if (avanzandoSinParar && !girando && !Atacando)
             MoverHacia(transform.position + transform.forward * distanciaPaso);
-
+      
         bool moviendo = agent.velocity.sqrMagnitude > 0.0001f; // más de 1 cm/s
-        CambiarAnimacion(moviendo ? estadoAndar : estadoIdle);
+        
+        if (!Atacando) CambiarAnimacion(moviendo ? estadoAndar : estadoIdle);
     }
 
     // ---------- Funciones públicas (para gestos / botones / eventos) ----------
@@ -66,6 +78,12 @@ public class WarriorController : MonoBehaviour
     public void EmpezarGirarDerecha() { giroContinuo = 1; }
     public void PararGirarIzquierda() { if (giroContinuo == -1) giroContinuo = 0; }
     public void PararGirarDerecha() { if (giroContinuo == 1) giroContinuo = 0; }
+
+    public void Atacar()
+    {
+        if (Atacando || !agent.isOnNavMesh) return;
+        StartCoroutine(RutinaAtaque());
+    }
     // ---------- Interno ----------
 
     void MoverHacia(Vector3 destino)
@@ -109,5 +127,25 @@ public class WarriorController : MonoBehaviour
         if (kb.wKey.wasReleasedThisFrame) PararAvanzar();
         if (kb.aKey.wasPressedThisFrame) GirarIzquierda();
         if (kb.dKey.wasPressedThisFrame) GirarDerecha();
+        if (kb.spaceKey.wasPressedThisFrame) Atacar();
+    }
+
+
+    IEnumerator RutinaAtaque()
+    {
+        Atacando = true;
+        agent.ResetPath(); // se para para atacar
+        if (anim != null)
+        {
+            anim.CrossFade(estadoAtaque, 0.1f, 0, 0f); // empieza la animación desde el principio
+            estadoActual = estadoAtaque;
+        }
+
+        yield return new WaitForSeconds(momentoGolpe);
+        Debug.Log("Guerrero: ¡golpe!");
+        OnGolpe?.Invoke();
+
+        yield return new WaitForSeconds(Mathf.Max(0f, duracionAtaque - momentoGolpe));
+        Atacando = false; // en el siguiente frame vuelve a idle/andar
     }
 }
