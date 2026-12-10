@@ -15,6 +15,8 @@ public class WarriorController : MonoBehaviour
     public float gradosGiro = 45f;
     [Tooltip("Segundos que tarda en girar")]
     public float duracionGiro = 0.25f;
+    [Tooltip("Grados por segundo al girar de forma continua (gestos de palma)")]
+    public float velocidadGiro = 90f;
 
     [Header("Animaciones (nombres de los estados en el Animator)")]
     public string estadoIdle = "WK_heavy_infantry_05_combat_idle";
@@ -28,6 +30,7 @@ public class WarriorController : MonoBehaviour
     Animator anim;
     bool avanzandoSinParar = false;
     bool girando = false;
+    int giroContinuo = 0; // -1 izquierda, 1 derecha, 0 parado
     string estadoActual = "";
 
     void Awake()
@@ -43,7 +46,8 @@ public class WarriorController : MonoBehaviour
         if (!agent.enabled || !agent.isOnNavMesh) return;
 
         if (tecladoPrueba) LeerTeclado();
-
+        if (giroContinuo != 0 && !girando)
+            transform.Rotate(0f, giroContinuo * velocidadGiro * Time.deltaTime, 0f);
         if (avanzandoSinParar && !girando)
             MoverHacia(transform.position + transform.forward * distanciaPaso);
 
@@ -58,7 +62,10 @@ public class WarriorController : MonoBehaviour
     public void PararAvanzar() { avanzandoSinParar = false; if (agent.isOnNavMesh) agent.ResetPath(); }
     public void GirarIzquierda() { if (!girando) StartCoroutine(Girar(-gradosGiro)); }
     public void GirarDerecha() { if (!girando) StartCoroutine(Girar(gradosGiro)); }
-
+    public void EmpezarGirarIzquierda() { giroContinuo = -1; }
+    public void EmpezarGirarDerecha() { giroContinuo = 1; }
+    public void PararGirarIzquierda() { if (giroContinuo == -1) giroContinuo = 0; }
+    public void PararGirarDerecha() { if (giroContinuo == 1) giroContinuo = 0; }
     // ---------- Interno ----------
 
     void MoverHacia(Vector3 destino)

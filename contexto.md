@@ -37,7 +37,7 @@
 - **Gestos:**
   - **Pulgar arriba:** trae el dado de vuelta a la mano. **Decidido:** no crea uno nuevo.
   - Palma abierta tipo karate chop: el guerrero ataca.
-  - Palma abierta girada a la izquierda o a la derecha: el guerrero gira.
+  - Palma abierta girada a la izquierda o a la derecha: el guerrero gira. **Decidido 10-dic:** palma **abajo** = girar a la **derecha**; palma **arriba** = girar a la **izquierda**. Gira **sin parar mientras se mantiene** la postura.
   - Dedo apuntando adelante: el guerrero avanza.
 
 ## Estado
@@ -54,8 +54,8 @@
 | Guerrero caminando y girando (`WarriorController.cs`, con teclado de prueba) | ✅ Probado en gafas |
 | Gesto pulgar arriba → traer el dado a la mano (`ThumbsUpPose` + `DiceReturn.cs`) | ✅ Probado en gafas |
 | Gesto apuntar → avanzar mientras se mantiene (`ApuntarPose` + forma `Apuntar`) | ✅ Probado en gafas |
-| Gestos girar izquierda/derecha | ❌ Siguiente paso |
-| Gesto karate chop (atacar) | ❌ |
+| Gestos girar: palma abajo → derecha, palma arriba → izquierda, continuo (`PalmaAbajoPose`, `PalmaArribaPose`) | ✅ Probado en gafas |
+| Gesto karate chop (atacar) | ❌ Siguiente paso (detector ya hecho: `PalmaPose` + `PalmSwipe` → On Golpe Abajo) |
 | Goblins según el dado | ❌ (falta un modelo de goblin; el demo de Toon RTS solo trae el caballero) |
 | Combate y daño | ❌ |
 | Menú (color, tamaño, gravedad) | ❌ |
@@ -163,7 +163,9 @@
   |---|---|
   | `EmpezarAvanzar()` / `PararAvanzar()` | Avanza sin parar: el destino se pone siempre `distanciaPaso` por delante. Al parar, `ResetPath`. |
   | `Avanzar()` | Un solo paso (0.1 m) |
-  | `GirarIzquierda()` / `GirarDerecha()` | Gira 45° de forma suave, en 0.25 s |
+  | `GirarIzquierda()` / `GirarDerecha()` | Gira 45° de forma suave, en 0.25 s (lo usa el teclado A/D) |
+  | `EmpezarGirarIzquierda()` / `EmpezarGirarDerecha()` | Empieza a girar sin parar a `velocidadGiro` (90°/s) |
+  | `PararGirarIzquierda()` / `PararGirarDerecha()` | Para el giro, **solo si es de ese lado**. Así, al cambiar de palma arriba a abajo, el "parar" de una pose no corta el giro de la otra. |
 
 - **Borde de la mesa:** el destino pasa por `NavMesh.SamplePosition`, así que el guerrero se para en el borde y no se cae.
 - **Animación:** `walk` si la velocidad del agente es mayor de 1 cm/s; si no, `idle`. Los nombres de los estados son configurables en el Inspector.
@@ -224,6 +226,28 @@
   - Así el guerrero camina **mientras** se mantiene el gesto.
 - **Al duplicar una pose, revisar los eventos:** se copian de la original (por ejemplo, seguía apuntando a `DiceReturn`).
 
+### Girar con la palma: `PalmaAbajoPose` y `PalmaArribaPose`
+- Se probó primero un **swipe** (golpe lateral rápido, tipo bofetada), detectado con `PalmSwipe.cs` por velocidad. Había que golpear muy fuerte, así que se cambió a **posturas fijas de la palma**, usando las orientaciones del SDK.
+- **`PalmaAbajoPose`** = duplicado de `ApuntarPose`:
+  - Shapes = **`FingersFlexionAllOpen`** + **`FingersAllNotClosed`** (las de `PaperPose` del SDK, en *Essentials → Runtime → Sample → Poses → Shapes*).
+  - Transform Recognizer → Transform Feature Configs = **Palm Down**, Is True.
+  - **Active States = 2:** Shape + Transform Recognizer. El Element 1 se rellena **arrastrando el título del componente** Transform Recognizer Active State hasta el hueco.
+  - When Selected → caballero → `EmpezarGirarDerecha()`. When Unselected → `PararGirarDerecha()`.
+- **`PalmaArribaPose`** = duplicado de `PalmaAbajoPose`, con **Palm Up**.
+  - When Selected → `EmpezarGirarIzquierda()`. When Unselected → `PararGirarIzquierda()`.
+- Orientaciones disponibles en el SDK: WristUp/Down, PalmDown/Up, PalmTowardsFace/AwayFromFace, FingersUp/Down, PinchClear. **No hay "palma a la izquierda/derecha".**
+
+### Karate chop (pendiente de conectar): `PalmaPose` + `Assets/Scripts/PalmSwipe.cs`
+- **`PalmaPose`:**
+  - Shapes = `FingersFlexionAllOpen` + `FingersAllNotClosed`, **sin orientación**.
+  - When Selected → `PalmSwipe.PalmaAbierta()`; When Unselected → `PalmSwipe.PalmaCerrada()`.
+- **`PalmSwipe`** (componente en `PalmaPose`): mide la velocidad de `RightHandAnchor` mientras la mano está abierta.
+  - Eventos **On Golpe Izquierda / Derecha / Abajo**. Izquierda y derecha están **vacíos** (ya no se usan para girar).
+  - **On Golpe Abajo** se conectará a `Atacar()`.
+  - Velocidad mínima 1.2 m/s, que fue demasiado alta para los golpes laterales. Para el chop habrá que probarla y quizá bajarla a 0.8.
+  - Espera de 0.6 s tras un golpe; ignora saltos de más de 8 m/s.
+  - Escribe `Gesto: golpe …` en la Console.
+
 ## Plan (orden propuesto)
 1. ~~Colocar el guerrero y probarlo en las gafas~~ ✅ → hacer un **commit**, que debe incluir `Toon_RTS_demo/`.
 2. ~~**Leer el número del dado**~~ ✅ (`DiceReader.cs`). Pendiente más adelante: mostrar el número en un texto flotante.
@@ -239,12 +263,12 @@
    |---|---|---|
    | Pulgar arriba | `DiceReturn.TraerALaMano()` | ✅ |
    | Dedo apuntando adelante (mantener) | *When Selected* → `WarriorController.EmpezarAvanzar()`; *When Unselected* → `PararAvanzar()` | ✅ |
-   | Palma abierta girada a la izquierda | `GirarIzquierda()` | **SIGUIENTE** |
-   | Palma abierta girada a la derecha | `GirarDerecha()` | ❌ |
-   | Karate chop | `Atacar()` (por hacer) | ❌ |
+   | Palma arriba (mantener) | `EmpezarGirarIzquierda()` / `PararGirarIzquierda()` | ✅ |
+   | Palma abajo (mantener) | `EmpezarGirarDerecha()` / `PararGirarDerecha()` | ✅ |
+   | Karate chop | `PalmSwipe` On Golpe Abajo → `Atacar()` (por hacer) | **SIGUIENTE** |
 
-   - **Palma abierta:** probablemente `StopPose` o `PaperPose` como base, con distinta orientación (Transform Recognizer) para izquierda y derecha.
-   - **Karate chop:** forma de palma + orientación de canto + movimiento rápido hacia abajo (Velocity Recognizer o script).
+   - **Karate chop:** el detector ya existe (`PalmSwipe` → On Golpe Abajo). Falta añadir `Atacar()` en `WarriorController`, con la animación `WK_heavy_infantry_08_attack_B` (no está en bucle).
+     - **Ojo:** al bajar la mano de canto, puede pasar un instante por "palma abajo" y girar un poco. Comprobarlo al probar.
 5. **Goblins:** conseguir el modelo e invocar N según el dado.
 6. **Combate:**
    - Script de **vida** compartido por el guerrero y los goblins.
