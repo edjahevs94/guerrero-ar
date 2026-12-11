@@ -44,6 +44,19 @@ public class Vida : MonoBehaviour
         VidaActual = vidaMaxima;
     }
 
+    // Vuelve a la vida (lo usa el GameManager al reiniciar tras perder).
+    // La posición sobre la mesa y el NavMeshAgent los recoloca PlaceOnTable.Colocar().
+    public void Revivir()
+    {
+        StopAllCoroutines(); // por si aún estaba cayendo
+        VidaActual = vidaMaxima;
+        transform.rotation = Quaternion.Euler(0f, transform.eulerAngles.y, 0f); // de pie otra vez
+        foreach (Behaviour b in desactivarAlMorir) if (b != null) b.enabled = true;
+        Animator anim = GetComponentInChildren<Animator>();
+        if (anim != null) anim.enabled = true;
+        Debug.Log(name + " ha revivido (" + VidaActual + "/" + vidaMaxima + ")");
+    }
+
     IEnumerator Morir()
     {
         Debug.Log(name + " ha muerto");

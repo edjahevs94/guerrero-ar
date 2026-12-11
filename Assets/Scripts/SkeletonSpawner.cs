@@ -43,6 +43,7 @@ public class SkeletonSpawner : MonoBehaviour
 
     public void Invocar(int cantidad)
     {
+        if (!enabled) return; // desactivado por el GameManager (partida perdida)
         Vivos.RemoveAll(e => e == null);
         if (soloSiNoQuedan && Vivos.Count > 0)
         {
@@ -93,6 +94,13 @@ public class SkeletonSpawner : MonoBehaviour
         }
 
         Debug.Log("Spawner: invocados " + creados + " de " + cantidad + " esqueletos");
+    }
+
+    // Borra todos los esqueletos (reinicio de partida)
+    public void BorrarTodos()
+    {
+        foreach (GameObject e in Vivos) if (e != null) Destroy(e);
+        Vivos.Clear();
     }
 
     bool DemasiadoCerca(Vector3 p)

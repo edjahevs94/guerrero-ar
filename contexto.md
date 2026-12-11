@@ -24,7 +24,7 @@
 
 ## Objetivo: BatallAR (enunciado resumido)
 - **Dado virtual** que se lanza y choca con lo real: paredes, mesas, objetos.
-- **Menú:** color del dado, tamaño del dado y activar/anular la gravedad.
+- **Menú:** color del dado, tamaño del dado y activar/anular la gravedad. Añadido por el usuario (11-dic): mostrar/ocultar la malla y activar/desactivar la oclusión (que el dado no se vea debajo de la mesa).
 - **Guerrero** (el enunciado dice "robot"; usamos el caballero de Toon RTS) controlado por gestos.
 - **Dado para invocar:** el número que sale indica cuántos enemigos aparecen (un 6 → 6). **Decidido 10-dic:** los enemigos son **esqueletos** (Toon RTS Undead demo), no goblins.
 - **Combate (decidido 9-dic, cambia el enunciado): NO depende del dado.**
@@ -62,8 +62,9 @@
 | IA de los esqueletos + vida (`SkeletonAI.cs`, `Vida.cs`) | ✅ Probado en gafas (persiguen, atacan, la vida baja) |
 | Ataque del guerrero hace daño (`AtaqueGuerrero.cs`) | ✅ Probado en gafas (esqueletos mueren con 3 golpes) |
 | Nueva ronda al morir todos (el spawner vuelve a aceptar el dado) | ✅ (ya funciona por `soloSiNoQuedan`) |
-| GameManager: victoria / derrota / reinicio + interfaz (vida, ronda) | ❌ Siguiente paso |
-| Menú (color, tamaño, gravedad) | ❌ |
+| GameManager: victoria / derrota / reinicio + textos flotantes (vida, ronda) | ✅ Probado |
+| Menú con puño izquierdo: color, tamaño, gravedad, malla, oclusión (`MenuDado.cs`) | ✅ Probado en gafas |
+| Oclusión: el dado no se ve debajo de la mesa (shader propio `Oclusor`) | ✅ Probado en gafas |
 
 ## Detalles de lo hecho
 
@@ -334,9 +335,27 @@
      - Quita **1** de vida a cada `Vida` (que no sea él mismo) a **≤ 0.12 m** y dentro de **90°** delante. Console: `Golpe: X esqueletos alcanzados`.
      - Ajustable en el Inspector: Alcance, Angulo, Danio.
    - ~~Nueva ronda~~ ✅: al morir todos, el spawner limpia `Vivos` y la siguiente tirada invoca otra ronda.
-   - **GameManager** (SIGUIENTE): fases esperar dado → combate → victoria (nueva ronda) / derrota; tras perder, que el dado no invoque y poder reiniciar (revivir caballero, borrar esqueletos).
-   - **Interfaz:** texto flotante con la vida del caballero y estado (ronda, esqueletos restantes, victoria/derrota). Revisar antes si hay TextMeshPro.
-7. **Menú:** panel de Interaction SDK con botones Poke y slider (color = material, tamaño = escala, gravedad = `useGravity` / `Physics.gravity`).
+   - ~~**GameManager**~~ ✅ **`Assets/Scripts/GameManager.cs`** (objeto `GameManager` en la escena, IDs 999000004-6, guid `3c8e1d2f…`; creado por Claude):
+     - Referencias: Vida del caballero, su PlaceOnTable y el SkeletonSpawner.
+     - Fases: **EsperandoDado** ("Tira el dado") → **Combate** ("Ronda N · Esqueletos: X") → **Victoria** ("¡Ronda N ganada! Tira el dado"; la siguiente tirada empieza la ronda N+1) / **Derrota** ("Has perdido. Tira el dado para volver a empezar").
+     - Se engancha solo a `DiceReader.OnDiceResult` por código (`AddListener`), sin conexión en el Inspector.
+     - Al perder desactiva el spawner (`Invocar` no hace nada si está desactivado). La siguiente tirada llama a `Reiniciar()`: `spawner.BorrarTodos()`, `Vida.Revivir()`, `PlaceOnTable.Colocar()`, ronda 0, y luego invoca la ronda 1 con ese número. Tecla **R** = reiniciar (prueba).
+     - **Textos flotantes** (TextMeshPro 3D creados por código): estado (blanco) y "Vida X/20" (rojo) encima del caballero, siguiéndolo y mirando a la cámara. Ajustables: *Altura Vida/Estado* (0.26/0.31 m), *Tamano Vida/Estado* (0.18/0.22).
+   - Añadido a `Vida.cs`: **`Revivir()`** (vida al máximo, de pie, reactiva componentes y Animator). Añadido a `SkeletonSpawner.cs`: **`BorrarTodos()`** y no invocar si está desactivado.
+7. ~~**Menú**~~ ✅ **`Assets/Scripts/MenuDado.cs`** (en el objeto `Menu`; creado por Claude, 11-dic):
+   - **Decisiones del usuario:** se abre con el **puño de la mano izquierda** (la derecha se cierra al coger el dado y entre gestos) y **otro puño lo cierra**. Los botones se pulsan con el índice derecho.
+   - **Escena:**
+     - `EventSystem` con *Event System* + **Pointable Canvas Module** (sin él los botones no reciben el dedo).
+     - `Menu` (Menu Dado) → hijo `EmptyUIBackplateWithCanvas` (UISet del SDK; tiene PokeInteractable + PointableCanvas). *Panel* = esa instancia de la escena (**no** el archivo del Project), *Contenedor Botones* = su hijo `UIBackplate` (Vertical Layout Group, 500×500 px).
+     - **`PunoIzquierdoPose`**: instancia de `RockPose` conectada a la **mano izquierda** (Hand = `ComprehensiveInteractorsLeft`, Finger/Transform Provider = su `Features`), *Active States* = solo el Shape (vale el puño en cualquier orientación), *When Selected* → `MenuDado.Alternar`. Montada por Claude editando el YAML (PrefabInstance 999000007; referencias "stripped" 1082909552-55).
+   - **Funciones:** `Alternar()` / `Abrir()` (40 cm delante de los ojos, 10 cm más bajo, mirando al jugador) / `Cerrar()`; `SiguienteColor()` (Original, Rojo, Verde, Amarillo, Morado; cambia `_BaseColor`); `MasGrande()` / `MasPequeno()` (×0.7, ×1, ×1.5 del tamaño original); `AlternarGravedad()` (`useGravity` del dado; sin gravedad el dado se para y no da número); `AlternarMalla()` (`EffectMesh.HideMesh`; las colisiones siguen); `AlternarOclusion()`.
+   - **Botones creados por código** al empezar dentro de *Contenedor Botones*: Color, etiqueta Tamaño, Más grande, Más pequeño, Gravedad, Malla, Oclusión (452×58 px, texto 32). Se eligió así porque montar botones de interfaz editando el YAML es frágil. **Alternativa:** vaciar *Contenedor Botones* y poner botones normales (`PrimaryButton_IconAndLabel_UnityUIButton`) dentro de `UIBackplate` con *On Click* → funciones de `MenuDado`.
+   - Tecla **M** = abrir/cerrar (prueba en el Editor).
+   - **Oclusión:**
+     - Al activarla por primera vez, crea un hijo `Oclusor` en cada objeto del EffectMesh con la misma malla y el material de oclusión (instancia con `renderQueue` 1999). Luego solo lo activa/desactiva.
+     - El material **`InvisibleOccluder` de MRUK NO funcionó** en este proyecto (el dado se veía a través). Se creó uno propio: **`Assets/Shaders/Oclusor.shader`** (`BatallAR/Oclusor`: ColorMask 0, ZWrite On, cola Geometry-1, pases UniversalForward + DepthOnly, compatible con estéreo) y **`Assets/Shaders/Oclusor.mat`** → asignado en *Material Oclusion*. ✅ Funciona.
+     - Casilla de diagnóstico **Ver Oclusor** (desmarcada): si se marca antes de activar la oclusión, pinta la malla de oclusión en rojo semitransparente.
+   - Estado inicial: el EffectMesh tiene *Hide Mesh* marcado en la escena (empieza "Malla: No"); oclusión apagada.
 
 ## Herramientas para diagnosticar
 - Log del Editor: `Logs/Editor.log`. Buscar `MRUK Shared:` y `Loading prefab room`.
@@ -348,3 +367,5 @@
   Buscar `MRUK` y `PACKAGE_UNTRUSTED`.
 - Nombre del paquete: sigue siendo `com.DefaultCompany.VRTemplate` (Company: `DefaultCompany`). **Pendiente** cambiarlo por uno propio.
 - Cambios que Unity hace solo y no importan: `OpenXRPackageSettings.asset` y `SampleScene.scenetemplate`.
+- **Cierre de Unity al parar el Play (11-dic):** fallo dentro del plugin de Meta/OpenXR al cerrar la sesión de Link (`ovrp_UnityOpenXR_OnInstanceDestroy`), no de nuestros scripts. Para evitarlo: parar el Play desde Unity **antes** de quitarse las gafas y con Link estable. Unity crea `Assets/_Recovery/` al reabrir: comparar con la escena guardada y borrar esa carpeta (no subirla a git). Los informes están en `%LOCALAPPDATA%\Temp\Unity\Editor\Crashes` y el log anterior en `Logs/Editor-prev.log`.
+- **Pendientes menores:** mostrar el número del dado en un texto flotante; cambiar el nombre del paquete.
