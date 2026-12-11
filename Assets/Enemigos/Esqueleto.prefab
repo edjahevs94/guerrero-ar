@@ -79,6 +79,12 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 165424, guid: 9f4313a771e05c64d8da7ae6bd19a19f, type: 3}
       insertIndex: -1
       addedObject: {fileID: 2510865605013882306}
+    - targetCorrespondingSourceObject: {fileID: 165424, guid: 9f4313a771e05c64d8da7ae6bd19a19f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7310000000000000001}
+    - targetCorrespondingSourceObject: {fileID: 165424, guid: 9f4313a771e05c64d8da7ae6bd19a19f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7310000000000000002}
   m_SourcePrefab: {fileID: 100100000, guid: 9f4313a771e05c64d8da7ae6bd19a19f, type: 3}
 --- !u!1 &6314797933441638867 stripped
 GameObject:
@@ -107,3 +113,48 @@ NavMeshAgent:
   m_BaseOffset: 0
   m_WalkableMask: 4294967295
   m_ObstacleAvoidanceType: 4
+--- !u!114 &7310000000000000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6314797933441638867}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7e6f880299a64648a5f4953b134b4848, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Vida
+  vidaMaxima: 3
+  desactivarAlMorir:
+  - {fileID: 7310000000000000002}
+  duracionCaida: 0.5
+  destruirAlMorir: 1
+  esperaAntesDeDesaparecer: 1
+  OnDanio:
+    m_PersistentCalls:
+      m_Calls: []
+  OnMuerte:
+    m_PersistentCalls:
+      m_Calls: []
+--- !u!114 &7310000000000000002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6314797933441638867}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 232a64d132a14ed890ab3e2e6a2e9ff8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SkeletonAI
+  distanciaAtaque: 0.08
+  tiempoEntreAtaques: 1.5
+  duracionAtaque: 1
+  momentoGolpe: 0.4
+  danio: 1
+  estadoIdle: UD_infantry_05_combat_idle
+  estadoAndar: UD_infantry_06_combat_walk
+  estadoAtaque: UD_infantry_07_attack_A
+  fundido: 0.15

@@ -58,9 +58,11 @@
 | Gesto karate chop → atacar (`PalmaPose` + `PalmSwipe` → `WarriorController.Atacar()`) | ✅ Probado en gafas |
 | **Todos los gestos del enunciado** | ✅ |
 | Prefab del esqueleto (`Assets/Enemigos/Esqueleto` + `Skeleton_Animator`) | ✅ Revisado |
-| Invocar N esqueletos con el dado (`SkeletonSpawner.cs`) | ❌ Siguiente paso (código propuesto) |
-| IA de los esqueletos | ❌ |
-| Combate y daño | ❌ |
+| Invocar N esqueletos con el dado (`SkeletonSpawner.cs`) | ✅ Probado en gafas (aparecen sobre la mesa) |
+| IA de los esqueletos + vida (`SkeletonAI.cs`, `Vida.cs`) | ✅ Probado en gafas (persiguen, atacan, la vida baja) |
+| Ataque del guerrero hace daño (`AtaqueGuerrero.cs`) | ✅ Probado en gafas (esqueletos mueren con 3 golpes) |
+| Nueva ronda al morir todos (el spawner vuelve a aceptar el dado) | ✅ (ya funciona por `soloSiNoQuedan`) |
+| GameManager: victoria / derrota / reinicio + interfaz (vida, ronda) | ❌ Siguiente paso |
 | Menú (color, tamaño, gravedad) | ❌ |
 
 ## Detalles de lo hecho
@@ -97,6 +99,10 @@
 - **Qué produce:** `Debug.Log("Dado: X")` + evento **`OnDiceResult(int)`**, para conectarlo al GameManager y a los esqueletos. También guarda el número en la propiedad `UltimoResultado`.
 - **Ver los resultados:** en la Console, escribir **`Dado`** en el buscador u ocultar los avisos (⚠). Hay más de 999 avisos `MRUK EnableWorldLock…` que son normales pero tapan todo.
 - **Si la malla no carga,** el dado se queda kinematic y no da resultado.
+- **Solo cuenta si el dado ha estado en la mano** (`soloTrasAgarrar` ✅, añadido 11-dic). Antes, la caída inicial del dado al cargar la malla contaba como tirada e invocaba esqueletos.
+  - El kinematic del principio (esperando la malla) **no** cuenta como agarrar: solo cuenta el kinematic que pone el Grabbable **después** de que el dado haya tenido física.
+  - Tras cada resultado hay que volver a cogerlo.
+  - Si se trae con el pulgar arriba y se cae sin cogerlo, no cuenta.
 
 ### Guerrero (Toon RTS demo)
 - `Assets/Toon_RTS_demo/`: `models/ToonRTS_demo_Knight.FBX` (rig Generic) y material `DemoMat` (URP/Lit).
@@ -275,7 +281,7 @@
    | Palma abajo (mantener) | `EmpezarGirarDerecha()` / `PararGirarDerecha()` | ✅ |
    | Karate chop | `PalmSwipe` On Golpe Abajo → `WarriorController.Atacar()` | ✅ |
 
-5. **Esqueletos** (SIGUIENTE).
+5. ~~**Esqueletos**~~ ✅
    - **Modelo:** `Assets/Toon_RTS/unded_Demo/` (Toon RTS Undead demo).
      - `model/UD_demo_character.FBX` con rig **Humanoid** y prefab `prefab/UD_demo_character.prefab`.
      - El prefab tiene Animator **sin controller** y **Apply Root Motion activado**: se controlará desde un script.
@@ -290,7 +296,7 @@
        - **Nav Mesh Agent desactivado** (lo activa el spawner): Speed 0.1, Angular 360, Accel 1, Stopping 0.04, Radius 0.03, Height 0.2.
        - **No se pone en la escena**: lo crea el spawner.
      - `Assets/Enemigos/Skeleton_Animator.controller`: `UD_infantry_05_combat_idle` (**por defecto**), `UD_infantry_06_combat_walk` y `UD_infantry_07_attack_A`, **sin transiciones**, igual que el caballero.
-   - **5b. `Assets/Scripts/SkeletonSpawner.cs`** (SIGUIENTE; código propuesto, pendiente de crear):
+   - ~~**5b. `Assets/Scripts/SkeletonSpawner.cs`**~~ ✅ (creado por Claude y probado en gafas):
      - Función **`Invocar(int cantidad)`**, conectada a *Dice Reader → On Dice Result* como **Dynamic int**.
      - Busca puntos al azar del tablero de `PlaceOnTable.MesaActual` (`PlaneRect`, en coordenadas locales X/Y de la mesa) que:
        - estén en el NavMesh (`SamplePosition`, radio 0.05);
@@ -305,13 +311,31 @@
        - Prefab Esqueleto = `Esqueleto`
        - Colocador Guerrero = caballero
        - Agente Guerrero = caballero
-   - **5c. IA:** ir hacia el guerrero y atacarle al llegar.
-6. **Combate:**
-   - Script de **vida** compartido por el guerrero y los esqueletos.
-   - **IA de esqueleto:** NavMeshAgent hacia el guerrero y ataque cada X segundos al estar cerca.
-   - **Ataque del guerrero:** daño fijo a los esqueletos de delante (con el evento `OnGolpe`).
-   - **GameManager** con fases: esperar dado → combate → victoria (nueva ronda) / derrota.
-   - **Interfaz:** vida del guerrero y esqueletos restantes.
+     - **Montado en la escena por Claude editando el YAML de `SampleScene.unity`** (11-dic): objeto `SkeletonSpawner` (IDs 999000001-3) y la conexión *Dice Reader → On Dice Result → `SkeletonSpawner.Invocar`* (dinámico). El `.meta` del script se creó a mano (guid `91a6805a…`). Unity tiene que recargar la escena (**Reload**) cuando se edita así.
+     - **Mesa pequeña:** con 4 en el dado salieron 3 (no había hueco para más). Si pasa, bajar en el Inspector *Distancia Minima Guerrero* a 0.10, *Separacion* a 0.04 y subir *Intentos* a 100. Si no basta, añadir una segunda pasada más permisiva.
+     - Si no se ve algún esqueleto, puede estar detrás del caballero o del monitor: mirar `Esqueleto(Clone)` en la Hierarchy durante el Play.
+   - ~~**5c. IA + vida**~~ ✅ (scripts creados por Claude, componentes montados editando el YAML; probado en gafas, 11-dic):
+     - **`Assets/Scripts/Vida.cs`** (caballero y esqueletos):
+       - `vidaMaxima`, `RecibirDanio(int)`, `Curar()`, `VidaActual`, `Muerto`; eventos `OnDanio(int)` / `OnMuerte`.
+       - Muerte simulada (no hay animación): desactiva los componentes de `desactivarAlMorir`, el NavMeshAgent y el Animator, y cae hacia atrás (−90° en X, 0.5 s). Si `destruirAlMorir`: espera 1 s, se encoge y se destruye.
+       - Console: `nombre: -X de vida (a/b)`.
+     - **`Assets/Scripts/SkeletonAI.cs`** (en el prefab, requiere NavMeshAgent):
+       - busca el `WarriorController` y su `Vida`; camina hacia él (`SetDestination`);
+       - a **≤ 0.08 m** se para, lo mira y ataca con `attack_A` cada **1.5 s**; a los **0.4 s** quita **1** de vida si sigue cerca (× 1.5) y los dos están vivos;
+       - si el caballero muere, se queda en idle.
+     - **Configuración:**
+       - Caballero → Vida: máx. **20**, `destruirAlMorir` **desmarcado**, desactivar al morir = **Warrior Controller** (deja de responder a gestos).
+       - Prefab `Esqueleto` → Vida: máx. **3**, `destruirAlMorir` ✅, desactivar al morir = **Skeleton AI**; + componente Skeleton AI con valores por defecto.
+     - IDs añadidos: caballero Vida `1566603670`; prefab Vida `7310000000000000001`, SkeletonAI `7310000000000000002`. Guids: Vida `7e6f8802…`, SkeletonAI `232a64d1…`.
+6. **Combate y bucle de juego:**
+   - ~~Vida compartida, IA de esqueleto~~ ✅ (ver 5c).
+   - ~~**Ataque del guerrero**~~ ✅ **`Assets/Scripts/AtaqueGuerrero.cs`** (en el caballero, creado por Claude):
+     - `Golpear()` conectado a *Warrior Controller → On Golpe* (ID `1566603671`, guid `5b1c7e0a…`).
+     - Quita **1** de vida a cada `Vida` (que no sea él mismo) a **≤ 0.12 m** y dentro de **90°** delante. Console: `Golpe: X esqueletos alcanzados`.
+     - Ajustable en el Inspector: Alcance, Angulo, Danio.
+   - ~~Nueva ronda~~ ✅: al morir todos, el spawner limpia `Vivos` y la siguiente tirada invoca otra ronda.
+   - **GameManager** (SIGUIENTE): fases esperar dado → combate → victoria (nueva ronda) / derrota; tras perder, que el dado no invoque y poder reiniciar (revivir caballero, borrar esqueletos).
+   - **Interfaz:** texto flotante con la vida del caballero y estado (ronda, esqueletos restantes, victoria/derrota). Revisar antes si hay TextMeshPro.
 7. **Menú:** panel de Interaction SDK con botones Poke y slider (color = material, tamaño = escala, gravedad = `useGravity` / `Physics.gravity`).
 
 ## Herramientas para diagnosticar

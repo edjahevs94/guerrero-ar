@@ -30,6 +30,11 @@ public class DiceReader : MonoBehaviour
     bool esperandoResultado = false; // solo lee después de que el dado se haya movido
     float tiempoParado = 0f;
 
+    [Tooltip("Solo cuenta la tirada si el dado ha estado en la mano (evita contar la caída inicial)")]
+    public bool soloTrasAgarrar = true;
+    bool yaTuvoFisica = false; // el kinematic del principio (esperando la malla) no cuenta como agarrar
+    bool fueAgarrado = false;
+
     void Awake()
     {
         rb = GetComponent<Rigidbody>();
@@ -40,16 +45,19 @@ public class DiceReader : MonoBehaviour
         // Mientras se agarra con la mano, el Rigidbody es kinematic: no leer.
         if (rb.isKinematic)
         {
+            if (yaTuvoFisica) fueAgarrado = true; // agarrado por la mano (no la espera inicial)
             tiempoParado = 0f;
             return;
         }
+        yaTuvoFisica = true;
 
         bool quieto = rb.linearVelocity.magnitude < velocidadQuieto &&
                       rb.angularVelocity.magnitude < velocidadQuieto;
 
         if (!quieto)
         {
-            esperandoResultado = true; // se ha lanzado / se está moviendo
+            if (!soloTrasAgarrar || fueAgarrado)
+                esperandoResultado = true; // se ha lanzado / se está moviendo
             tiempoParado = 0f;
             return;
         }
@@ -69,6 +77,7 @@ public class DiceReader : MonoBehaviour
         }
 
         esperandoResultado = false;
+        fueAgarrado = false; // la próxima tirada necesita volver a cogerlo
         UltimoResultado = resultado;
         Debug.Log("Dado: " + resultado);
         OnDiceResult?.Invoke(resultado);
